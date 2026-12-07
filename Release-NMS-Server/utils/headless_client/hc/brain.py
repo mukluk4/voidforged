@@ -133,6 +133,7 @@ class Brain:
         self.blocked = {}         # spell id -> monotonic time: landed but never showed (won't stack)
         self.pending_buff = {}    # spell id -> time we expect to see it
         self.aim = {}             # id(rule) -> spawn id of the party member a rule picked
+        self.borrow_fail = {}     # spell id -> [casts that never showed on us, retry after]
         self.auto_dropped = set() # clicky spells we stopped keeping up (they never show as a buff)
         self.friend_cooldown = {} # (spell id, spawn id) -> time we may buff that member again
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -223,6 +224,21 @@ class Brain:
             if not self._wanted(rule, None, in_combat=False):
                 continue
             aim = self.aim.pop(id(rule), None)
+            if not aim or aim == self.c.me.spawn_id:
+                # a self buff that never shows up after we cast it (a recourse spell: Vicious
+                # Bite of Chaos Recourse, cast 117 times in 30 min on 2026-12-07): stop for 10 min
+                if cb.has_buff_from(sid):
+                    self.borrow_fail.pop(sid, None)
+                else:
+                    tries = self.borrow_fail.setdefault(sid, [0, 0.0])
+                    if time.monotonic() < tries[1]:
+                        continue
+                    if tries[0] >= 3:
+                        tries[:] = [0, time.monotonic() + 600]
+                        log.info("brain: %s never shows up on us after casting; leaving it 10 min",
+                                 self.c.spells.name(sid))
+                        continue
+                    tries[0] += 1
             return sid, aim or self.c.me.spawn_id, rule
         return None
 

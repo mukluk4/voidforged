@@ -144,6 +144,26 @@ def run_cap_raise(c):
     return sum(base for spa, base, *_ in _buff_effects(c) if spa == SE_INCREASE_RUN_SPEED_CAP and base > 0)
 
 
+class StraightNav:
+    """Stands in for a navmesh in a zone that has none (a custom zone: grelleth): every
+    path is a straight line to the goal at the goal's height.  Only a companion uses it:
+    following its owner in a straight line beats crashing out of the zone."""
+    flat = True
+
+    def find_path(self, start_eq, end_eq, exclude=None):
+        return [tuple(start_eq), tuple(end_eq)], True
+
+    def ground_z(self, x, y, z_hint):
+        return None
+
+    def reachable_from(self, eq_pos, exclude=None):
+        return []
+
+    def random_point(self, rng, near=None, radius=None, polys=None):
+        r = radius or 0.0
+        return (near[0] + rng.uniform(-r, r), near[1] + rng.uniform(-r, r), near[2])
+
+
 class Walker:
     def __init__(self, client, navmesh: NavMesh):
         self.c = client
@@ -160,6 +180,8 @@ class Walker:
         cap = float(client.cfg.get("max_z_offset", 5.0))
         measured = client.pos[2] - ground if ground is not None else None
         self.z_offset = measured if measured is not None and 0.0 <= measured <= cap else min(4.0, cap)
+        if getattr(navmesh, "flat", False):
+            self.z_offset = 0.0  # straight-line walking: goals are player heights already
         log.info("walker: %.1f units/s (%.1f unbuffed), z offset %.2f", self.speed, self.base_speed, self.z_offset)
 
     @property

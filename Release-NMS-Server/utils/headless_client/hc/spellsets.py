@@ -182,6 +182,8 @@ class SpellSets:
         r = self.d.get(sid)
         if not r or self.d.is_bard_song(sid) or cl.num(sid, "targettype") not in BUFF_TARGETS:
             return False
+        if self.c.spells.name(sid).lower().endswith("recourse"):
+            return False  # lands only from its parent spell (Vicious Bite of Chaos Recourse)
         mana = max(getattr(self.c.combat, "max_mana", 0) if getattr(self.c, "combat", None) else 0, 1)
         if mana > 1 and cl.num(sid, "mana") > mana * 0.4:
             return False

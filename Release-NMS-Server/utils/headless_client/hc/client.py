@@ -17,7 +17,7 @@ import time
 from .daybreak import DaybreakSession
 from .des import eq_decrypt, eq_encrypt
 from .opcodes import DEFAULT_LOGIN_CONF, DEFAULT_ZONE_CONF, OpcodeTable
-from .movement import Walker, find_navmesh, eq12, parse_server_position
+from .movement import StraightNav, Walker, find_navmesh, eq12, parse_server_position
 from .script import Script, Zoned
 from .profile import Profile
 from .combat import Combat, Spells
@@ -748,7 +748,12 @@ class HeadlessClient:
         nav = find_navmesh(maps_dir, self.zone_name, self.pos)
         if nav is None:
             log.warning("no navmesh for %s under %s", self.zone_name, maps_dir)
-            return None
+            if not self.cfg.get("companion"):
+                return None
+            # a companion still follows its owner: in straight lines (Sylvie crashed out of
+            # grelleth on 2026-12-07 every time she tried to move)
+            log.info("no navmesh: a companion follows in straight lines here")
+            nav = StraightNav()
         return Walker(self, nav)
 
     async def stay(self, script, until):
