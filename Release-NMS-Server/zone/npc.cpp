@@ -4594,6 +4594,7 @@ void NPC::ChangeLastName(std::string last_name)
 	strn0cpy(gmn->name, GetName(), sizeof(gmn->name));
 	strn0cpy(gmn->gmname, GetName(), sizeof(gmn->gmname));
 	strn0cpy(gmn->lastname, last_name.c_str(), sizeof(gmn->lastname));
+	strn0cpy(lastname, last_name.c_str(), sizeof(lastname)); // keep it for clients that zone in later
 
 	gmn->unknown[0] = 1;
 	gmn->unknown[1] = 1;

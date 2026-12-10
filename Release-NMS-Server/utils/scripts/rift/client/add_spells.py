@@ -16,7 +16,7 @@ config = sys.argv[2] if len(sys.argv) > 2 else os.path.join(
 spells = [s for s in json.load(open(config, encoding='utf-8'))['custom_spells'] if 'id' in s]
 ids = {s['key']: s['id'] for s in spells}
 
-# spells_us.txt fields for effect slot n (1-12): base 19+n, limit 31+n, max 43+n, formula 73+n, effect id 85+n
+# spells_us.txt fields for effect slot n (1-12): base 19+n, limit 31+n, max 43+n, formula 69+n, effect id 85+n
 def set_effects(parts, effects):
     """Write effect overrides into the client line, so the item window shows the new values."""
     for slot, (eid, base, limit, *rest) in effects.items():
@@ -26,7 +26,7 @@ def set_effects(parts, effects):
         parts[31 + n] = str(ids[limit] if isinstance(limit, str) else limit)
         parts[43 + n] = str(rest[0]) if rest else '0'
         if len(rest) > 1:
-            parts[73 + n] = str(rest[1])
+            parts[69 + n] = str(rest[1])
 
 
 # spells_us.txt fields for plain columns a custom spell may set ("set" in tier_gear.json)

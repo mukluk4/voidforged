@@ -226,6 +226,8 @@ function matriarch_signal(e)
 		eq.set_timer('n', repop)
 	elseif e.signal == 6 then
 		eq.set_timer('ne', repop)
+	elseif e.signal == 9077 then -- from Raid_Controller after it spawns her (replaces matriarch_spawn)
+		eq.set_timer('bearers', 1000)
 	elseif e.signal == 10 then
 		chain_agro(e)
 	elseif e.signal == 297173 then
@@ -294,7 +296,8 @@ function matriarch_signal(e)
 end
 
 function event_encounter_load(e)
-	eq.register_npc_event("acm_portal", Event.spawn, matriarch, matriarch_spawn)
+	-- 2026-12-08: no Event.spawn for her here: with it the global spawn (raid scaling) never ran for her.
+	-- The raid controller signals 9077 once she is up instead (see matriarch_signal).
 	eq.register_npc_event("acm_portal", Event.signal, matriarch, matriarch_signal)
 	eq.register_npc_event("acm_portal", Event.timer, matriarch, matriarch_timer)
 	eq.register_npc_event("acm_portal", Event.combat, matriarch, matriarch_combat)

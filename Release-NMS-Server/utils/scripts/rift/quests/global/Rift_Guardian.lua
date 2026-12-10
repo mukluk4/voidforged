@@ -101,6 +101,16 @@ function event_spawn(e)
             helmtexture = model.helmtexture,
             size        = APPEARANCES.size_cap[eq.get_zone_short_name()] or math.max(model.size, 12),
         })
+        -- Player-race looks (e.g. Clugg the ogre) draw armor per slot, not from the illusion's
+        -- texture, so send each armor piece or the boss shows up naked.
+        local PLAYER_RACES = { [1]=1,[2]=1,[3]=1,[4]=1,[5]=1,[6]=1,[7]=1,[8]=1,[9]=1,[10]=1,[11]=1,[12]=1,
+                               [128]=1,[130]=1,[330]=1,[522]=1 }
+        if PLAYER_RACES[model.race] then
+            npc:WearChange(0, model.helmtexture or 0, model.tint or 0) -- tint = 0xRRGGBB (Clugg: Secret_Santa red)
+            for slot = 1, 6 do -- chest, arms, wrists, hands, legs, feet
+                npc:WearChange(slot, model.texture or 0, model.tint or 0)
+            end
+        end
         local name = model.exact_name and model.name or ("Anachronism of " .. model.name)
         npc:TempName((string.gsub(name, " ", "_")))
         if model.bodytype then
@@ -130,6 +140,10 @@ end
 function event_combat(e)
     if e.joined and not e.self:EntityVariableExists("enrage_started") then
         e.self:SetEntityVariable("enrage_started", "1")
+        e.self:SetEntityVariable("log_engaged", tostring(os.time()))
+        rift.log("guardian_engage", string.format("hp %d min_hit %d max_hit %d spellscale %d mechanic %s",
+            e.self:GetMaxHP(), e.self:GetMinDMG(), e.self:GetMaxDMG(), math.floor(e.self:GetSpellScale()),
+            e.self:GetEntityVariable("boss_mechanic")))
         eq.set_timer("enrage_timer", ENRAGE_MS)
         if e.self:GetEntityVariable("boss_mechanic") == "4" then
             rift.announce(13, string.format("%s hungers for your fury. Every burn you fire makes it stronger!",
@@ -196,6 +210,8 @@ function event_damage_given(e)
 end
 
 function event_death(e)
+    local engaged = tonumber(e.self:GetEntityVariable("log_engaged"))
+    rift.log("guardian_death", string.format("fight %d", engaged and (os.time() - engaged) or -1))
     affixes.on_death(e.self)
     for ent in e.self:GetHateListClients().entries do
         if ent.ent.valid then

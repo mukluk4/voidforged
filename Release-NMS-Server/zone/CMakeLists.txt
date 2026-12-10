@@ -439,6 +439,7 @@ set(gm_command_sources
     gm_commands/randomfeatures.cpp
     gm_commands/refreshgroup.cpp
     gm_commands/reforge.cpp
+    gm_commands/reroll.cpp
     gm_commands/reload.cpp
     gm_commands/removeitem.cpp
     gm_commands/repop.cpp

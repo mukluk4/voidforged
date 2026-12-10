@@ -63,9 +63,17 @@ void Mob::CalcBonuses()
 void NPC::CalcBonuses()
 {
 	memset(&itembonuses, 0, sizeof(StatBonuses));
+	dynamic_item_bonuses = {};
 
 	if (GetOwner() || RuleB(NPC, UseItemBonusesForNonPets)) {
 		CalcItemBonuses(&itembonuses);
+	}
+
+	// Players' main pets: pet bag % rolls and tier sets work as they do for the owner, under the same caps
+	CheckPetArmorSetBonuses(&itembonuses);
+	if (UsesDynamicItemBonuses()) {
+		DynamicItemsManager::CapBonuses(dynamic_item_bonuses);
+		DynamicItemsManager::ApplySkillBonuses(dynamic_item_bonuses, &itembonuses);
 	}
 
 	// This has to happen last, so we actually take the item bonuses into account.
@@ -81,6 +89,10 @@ void Client::CalcBonuses()
 	DynamicItemsManager::CapBonuses(dynamic_item_bonuses);
 	DynamicItemsManager::ApplySkillBonuses(dynamic_item_bonuses, &itembonuses);
 	NmsParagonApplyBonuses(this, &itembonuses); // AA heroic stats count as item heroics
+	// Set bonus affixes add shielding after the per-item caps; hold the totals to the rule caps
+	itembonuses.SpellShield     = std::min(itembonuses.SpellShield, RuleI(Character, ItemSpellShieldingCap));
+	itembonuses.MeleeMitigation = std::min(itembonuses.MeleeMitigation, RuleI(Character, ItemShieldingCap));
+	itembonuses.DoTShielding    = std::min(itembonuses.DoTShielding, RuleI(Character, ItemDoTShieldingCap));
 	CalcHeroicBonuses(&itembonuses);
 	CalcEdibleBonuses(&itembonuses);
 	CalcSpellBonuses(&spellbonuses);
@@ -351,10 +363,9 @@ void Mob::AddItemBonuses(const EQ::ItemInstance* inst, StatBonuses* b, bool is_a
 
 	// Dynamic (seeded) items: rolled flat stats are already on the item data above. Their
 	// percentage affixes are totalled here, with the same recommended-level scaling.
-	if (IsClient() && !is_augment && !is_tribute && inst->HasDynamicStats()) {
-		auto c = CastToClient();
+	if (UsesDynamicItemBonuses() && !is_augment && !is_tribute && inst->HasDynamicStats()) {
 		for (const auto &line : DynamicItemsManager::Instance()->Roll(*inst)) {
-			DynamicItemsManager::ApplyAffix(line.affix, CalcItemBonus(line.value), &c->dynamic_item_bonuses);
+			DynamicItemsManager::ApplyAffix(line.affix, CalcItemBonus(line.value), &dynamic_item_bonuses);
 		}
 	}
 

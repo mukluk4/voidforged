@@ -276,13 +276,7 @@ public:
 	Client(); // mocking / testing
 	~Client();
 	void CheckArmorSetBonuses(StatBonuses* itembonuses);
-	std::unordered_map<uint32, uint32> CountEquippedArmorSetPieces(); // set id -> pieces worn that count for this character
 	std::unordered_map<uint32, uint32> m_active_armor_set_tiers;
-	std::vector<uint16> m_set_bonus_sympathetic; // active set bonus spell-cast procs, rebuilt by CheckArmorSetBonuses
-	std::vector<uint16> m_set_bonus_focus;       // active set bonus focus spells, rebuilt by CheckArmorSetBonuses
-	std::set<uint16>    m_set_bonus_procs;       // weapon procs added by set bonuses, so they can be removed
-	const std::vector<uint16> &GetSetBonusSympatheticSpells() const { return m_set_bonus_sympathetic; }
-	const std::vector<uint16> &GetSetBonusFocusSpells() const { return m_set_bonus_focus; }
 	// Discipline/AA cooldown cap (Custom:AbilityReuse*): seconds, 0 = no cap. aa_ability_id is checked against the
 	// exempt list; 0 for disciplines.
 	uint32 GetAbilityReuseCap(uint32 aa_ability_id = 0) const;
@@ -303,7 +297,6 @@ public:
 	void   SetSetNimbusTier(int tier);
 	void   PickSetNimbus();
 	bool IsSetNimbusHidden();
-	EQ::DynamicItemBonuses dynamic_item_bonuses;
 	void ReconnectUCS();
 	void RecordStats();
 
@@ -1115,6 +1108,9 @@ public:
 	int GetMemmedSpell(EQ::spells::CastingSlot slot);
 	std::vector<int> GetMemmedSpells();
 	std::vector<int> GetScribeableSpells(uint8 min_level = 1, uint8 max_level = 0);
+	// Spells auto-scribe leaves out for this character: the ones they deleted from their book (bucket "scribe_skip")
+	std::set<uint16> GetScribeSkipSpells();
+	void SetScribeSkipSpell(uint16 spell_id, bool skip);
 	std::vector<int> GetScribedSpells();
 	// defer save used when bulk saving
 	void ScribeSpell(uint16 spell_id, int slot, bool update_client = true, bool defer_save = false);

@@ -52,13 +52,25 @@ namespace {
 		return line.slot_mask == 0 || (line.slot_mask & item_slots) != 0;
 	}
 
+	// Shielding, spell shielding and DoT shielding roll at half strength, rounded up (2026-12-05)
+	bool IsHalvedShield(const DynamicAffixDef &line)
+	{
+		return line.affix == AFFIX_SHIELDING || line.affix == AFFIX_SPELL_SHIELD || line.affix == AFFIX_DOT_SHIELDING;
+	}
+
+	float RollMultiplier(const DynamicAffixDef &line, float multiplier)
+	{
+		return IsHalvedShield(line) ? multiplier * 0.5f : multiplier;
+	}
+
 	int32 RollValue(uint64_t seed, const DynamicAffixDef &line, float multiplier, double &position)
 	{
+		multiplier = RollMultiplier(line, multiplier);
 		position = Unit(seed, HashCode(DynamicItemsManager::AffixCode(line.affix)), PURPOSE_VALUE);
 		const double span     = static_cast<double>(line.max_value) - line.min_value + 1.0;
 		const double base     = std::min<double>(line.min_value + std::floor(position * span), line.max_value);
 
-		auto value = static_cast<int32>(std::lround(base * multiplier));
+		auto value = static_cast<int32>(IsHalvedShield(line) ? std::ceil(base * multiplier - 1e-9) : std::lround(base * multiplier));
 
 		// Low-weight stats are small, never zero
 		if (line.min_value > 0 && value < 1) {
@@ -71,8 +83,10 @@ namespace {
 	// The values RollValue gives at the bottom and the top of the line's range, set on the rolled line
 	void SetRange(RolledAffix &rolled, const DynamicAffixDef &line, float multiplier)
 	{
+		multiplier = RollMultiplier(line, multiplier);
 		auto scaled = [&](int32 v) {
-			auto value = static_cast<int32>(std::lround(static_cast<double>(v) * multiplier));
+			const double x = static_cast<double>(v) * multiplier;
+			auto value = static_cast<int32>(IsHalvedShield(line) ? std::ceil(x - 1e-9) : std::lround(x));
 			return (line.min_value > 0 && value < 1) ? 1 : value;
 		};
 		rolled.low  = scaled(line.min_value);
@@ -209,6 +223,45 @@ void ApplyDynamicEnchant(
 		rolled.end(),
 		[](const RolledAffix &a, const RolledAffix &b) { return a.affix < b.affix; }
 	);
+}
+
+void ApplyDynamicRerolls(
+	std::vector<RolledAffix> &rolled,
+	const DynamicEnchant &enchant,
+	const DynamicItemDef &def,
+	const std::vector<DynamicAffixDef> &pool,
+	uint32 item_slots
+)
+{
+	for (const auto &rr : enchant.rerolls) {
+		if (rr.first == AFFIX_NONE || rr.second == 0) {
+			continue;
+		}
+
+		auto target = std::find_if(rolled.begin(), rolled.end(), [&](const RolledAffix &l) { return l.affix == rr.first; });
+		if (target == rolled.end()) {
+			continue;
+		}
+
+		const auto line = std::find_if(
+			pool.begin(),
+			pool.end(),
+			[&](const DynamicAffixDef &d) { return d.affix == rr.first && d.guaranteed == target->guaranteed && FitsSlot(d, item_slots); }
+		);
+		if (line == pool.end()) {
+			continue;
+		}
+
+		double position  = 0.0;
+		const auto value = RollValue(rr.second, *line, def.stat_multiplier, position);
+		if (target->guaranteed && value == 0) {
+			continue; // a guaranteed line that rolls 0 isn't on the item at all; keep the old value
+		}
+
+		target->value    = value;
+		target->position = position;
+		SetRange(*target, *line, def.stat_multiplier);
+	}
 }
 
 std::vector<RolledAffix> RollReforgeOptions(

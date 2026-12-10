@@ -10,7 +10,7 @@ namespace VoidPatcher
 {
 	static class Program
 	{
-		public const string Version = "1.2.0";
+		public const string Version = "1.3.0";
 
 		// Where manifest.txt and objects/ live: patch_url.txt, built into the exe. VoidPatcher.ini next to
 		// the exe can override it (url=...)
@@ -21,6 +21,8 @@ namespace VoidPatcher
 			}
 		}
 
+		public static string SettingsPath;
+		public static bool SelfUpdate = true;
 		static string logPath;
 		static readonly object logLock = new object();
 
@@ -31,7 +33,9 @@ namespace VoidPatcher
 			ServicePointManager.DefaultConnectionLimit = 16;
 
 			var gameDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-			var settings = ReadSettings(Path.Combine(gameDir, "VoidPatcher.ini"));
+			SettingsPath = Path.Combine(gameDir, "VoidPatcher.ini");
+			var settings = ReadSettings(SettingsPath);
+			SelfUpdate = !(settings.TryGetValue("selfupdate", out var su) && su == "0");
 			if (!settings.TryGetValue("url", out var url) || url.Length == 0) {
 				url = DefaultUrl();
 			}
@@ -71,7 +75,8 @@ namespace VoidPatcher
 
 			Application.EnableVisualStyles();
 			Application.SetCompatibleTextRenderingDefault(false);
-			Application.Run(new MainForm(gameDir, url));
+			settings.TryGetValue("hailstone", out var hailstoneDir);
+			Application.Run(new MainForm(gameDir, url, hailstoneDir ?? ""));
 			return 0;
 		}
 
@@ -88,6 +93,23 @@ namespace VoidPatcher
 					// Logging never stops a patch
 				}
 			}
+		}
+
+		// Sets key=value in VoidPatcher.ini, keeping every other line as it was
+		public static void SaveSetting(string key, string value)
+		{
+			var lines = File.Exists(SettingsPath) ? File.ReadAllLines(SettingsPath).ToList() : new List<string>();
+			var i = lines.FindIndex(l => {
+				var eq = l.IndexOf('=');
+				return eq > 0 && string.Equals(l.Substring(0, eq).Trim(), key, StringComparison.OrdinalIgnoreCase);
+			});
+			if (i >= 0) {
+				lines[i] = key + "=" + value;
+			} else {
+				lines.Add(key + "=" + value);
+			}
+
+			File.WriteAllLines(SettingsPath, lines);
 		}
 
 		static Dictionary<string, string> ReadSettings(string path)

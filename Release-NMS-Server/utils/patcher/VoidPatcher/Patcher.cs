@@ -128,6 +128,10 @@ namespace VoidPatcher
 
 		// Zone and model files the Voidforged client doesn't have still win over the ones it does (a newer
 		// nektulos.eqg replaces the nektulos.s3d the server's map is built from), so move them out of the way
+		// Top-folder files starting with these are never moved aside: our own VF* files, and bring-your-own zones
+		// (the player makes these from their own game copy; we never ship them)
+		static readonly string[] KeepPrefixes = { "VF", "prisbre" };
+
 		void MoveStrays()
 		{
 			if (Manifest.Strays.Count == 0) {
@@ -142,7 +146,8 @@ namespace VoidPatcher
 
 			foreach (var full in Directory.EnumerateFiles(gameDir)) {
 				var name = Path.GetFileName(full);
-				if (known.Contains(name) || !patterns.Any(r => r.IsMatch(name))) {
+				// files named VF* (and bring-your-own zones the player supplies, like prisbre*) are always left alone
+				if (KeepPrefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase)) || known.Contains(name) || !patterns.Any(r => r.IsMatch(name))) {
 					continue;
 				}
 
@@ -428,7 +433,8 @@ namespace VoidPatcher
 		{
 			var exe = Process.GetCurrentProcess().MainModule.FileName;
 			TryDelete(exe + ".old");
-			if (Manifest.Patcher == null || HashFile(exe) == Manifest.Patcher.Md5) {
+			// selfupdate=0 in VoidPatcher.ini keeps this exe (for testing a new patcher against the live server)
+			if (Manifest.Patcher == null || !Program.SelfUpdate || HashFile(exe) == Manifest.Patcher.Md5) {
 				return false;
 			}
 

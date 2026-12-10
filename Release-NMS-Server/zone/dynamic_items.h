@@ -63,6 +63,9 @@ struct DynamicEnchant {
 	EQ::eDynamicAffixID to    = EQ::AFFIX_NONE; // what it is now; AFFIX_NONE = unchanged
 	uint64_t            seed  = 0;              // the value roll for `to`
 	uint32              count = 0;              // reforges paid for on this item
+	// Rift Reroll Tokens (Hold the Line): lines whose value was rerolled, each with its new value seed. Stored as
+	// an optional 5th field "code:seed;code:seed" (left off when empty, so older items keep the same string).
+	std::vector<std::pair<EQ::eDynamicAffixID, uint64_t>> rerolls;
 };
 
 // Defined in dynamic_seed_parser.cpp (no database or zone dependencies, so it can be tested alone)
@@ -76,6 +79,16 @@ std::vector<RolledAffix> RollDynamicItem(
 
 // Replaces the reforged line, if it's still on the item and its replacement is still in the pool
 void ApplyDynamicEnchant(
+	std::vector<RolledAffix> &rolled,
+	const DynamicEnchant &enchant,
+	const DynamicItemDef &def,
+	const std::vector<DynamicAffixDef> &pool,
+	uint32 item_slots
+);
+
+// Rerolled values (DynamicEnchant::rerolls): each line still on the item gets its value from its reroll seed,
+// in the same range. Lines no longer on the item are skipped.
+void ApplyDynamicRerolls(
 	std::vector<RolledAffix> &rolled,
 	const DynamicEnchant &enchant,
 	const DynamicItemDef &def,
@@ -151,6 +164,16 @@ public:
 	static void ClearReforgeOffer(EQ::ItemInstance &inst);
 	static constexpr const char *REFORGE_OFFER_KEY = "dyn_offer";
 	static constexpr uint32 REFORGE_OPTIONS = 2;
+
+	// #reroll (Rift Reroll Token): a spent token's new value waits in dyn_rr_offer "affix|seed" until kept or taken
+	static bool GetRerollOffer(const EQ::ItemInstance &inst, EQ::eDynamicAffixID &affix, uint64 &seed);
+	static void SetRerollOffer(EQ::ItemInstance &inst, EQ::eDynamicAffixID affix, uint64 seed);
+	static void ClearRerollOffer(EQ::ItemInstance &inst);
+	static constexpr const char *REROLL_OFFER_KEY = "dyn_rr_offer";
+	// The line as it would be with this reroll (affix NONE if the line isn't on the item)
+	RolledAffix GetRerollPreview(const EQ::ItemInstance &inst, EQ::eDynamicAffixID affix, uint64 seed) const;
+	// Stores the reroll on the item (replacing an older one of the same line); rebuilds the item's stats
+	static void AddReroll(EQ::ItemInstance &inst, EQ::eDynamicAffixID affix, uint64 seed);
 
 	// The replacements a paid reforge offers for one line of this item
 	std::vector<RolledAffix> GetReforgeOptions(const EQ::ItemInstance &inst, EQ::eDynamicAffixID from, uint64 seed) const;

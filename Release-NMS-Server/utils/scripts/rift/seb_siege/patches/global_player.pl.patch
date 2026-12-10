@@ -1,0 +1,11 @@
+--- a/quests/global/global_player.pl
++++ b/quests/global/global_player.pl
+@@ sub InGreaterRift {
+-	return ($instanceid > 0 && (quest::get_data("gr_tier_$instanceid") ne '' || quest::get_data("raid_instance_$instanceid") ne ''));
++	return ($instanceid > 0 && (quest::get_data("gr_tier_$instanceid") ne '' || quest::get_data("raid_instance_$instanceid") ne ''
++		|| quest::get_data("seb_run_$instanceid") ne ''));
+ }
+@@ sub EVENT_DAMAGE_TAKEN {
+-	return 0 if quest::get_data("gr_tier_$instanceid") eq '' && !($zonesn eq 'anguish' && $instanceversion == 60);
++	return 0 if quest::get_data("gr_tier_$instanceid") eq '' && !($zonesn eq 'anguish' && $instanceversion == 60)
++		&& !($zonesn eq 'sebilis' && $instanceversion == 61);

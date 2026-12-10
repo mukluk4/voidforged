@@ -10,6 +10,12 @@ sub EVENT_SIGNAL {
         return;
     }
 
+    if ($signal == 4242) {   # a rift or raid this character is assigned to was cleared while they were elsewhere
+        plugin::RiftClaim($client);
+        plugin::RaidPortalClaim($client);
+        return;
+    }
+
     if ($signal == 100) {
         # This needs to be refactored into a source method
         my $semaphore_title = $client->GetBucket('flag-semaphore');
@@ -30,8 +36,13 @@ sub EVENT_ENTERZONE {
     $client->ChangeSize($default_size);
 
 	plugin::CommonCharacterUpdate($client);
+	# Rift/raid copies pay out-of-zone members only if they entered the copy at least once (2026-11-30, no camping)
+	quest::set_data("inst_entered_${instanceid}_" . $client->CharacterID(), "1", "86400") if $instanceid;
 	plugin::RiftClaim($client);        # before RaidPortalClaim: its vendor sync reads the deepest rift
 	plugin::RaidPortalClaim($client);
+	plugin::GirplanCheck($client);     # the Wandering Girplan: spawns if this open zone is his zone this week
+	plugin::MonumentCheck($client);    # Chronal Monuments: 20% of Respawning Echo copies
+	plugin::CompanionEnterZone($client); # companions (headless bots) follow their owner; owners pull them along
 
 	# Greater Rifts can be in zones from later expansions; the rift itself is the gate
 	if (!InGreaterRift() && !plugin::is_eligible_for_zone($client, $zonesn)) {
@@ -576,6 +587,7 @@ sub EVENT_CAST_BEGIN {
 }
 
 sub EVENT_SAY {
+    return 1 if plugin::CompanionCommand($client, $text);   # #companion (GM): call or dismiss a headless bot
     if ($client->GetGM()) {
         if ($text=~/#awardtitle\s*(.*)/i) {
             $client->Message(13, "Disregard the command not recognized error.");
@@ -750,6 +762,7 @@ sub POPZoneFlags {
 }
 
 sub EVENT_TIMER {
+    if ($timer eq "companion_return") { plugin::CompanionReturn($client); return; }   # companions: back to the owner
     if ($timer eq "DayNightTimer") {
         UpdateDayNightCycle($zonesn, $instanceid, $zonetime);
     }
@@ -809,4 +822,19 @@ sub HasVoidAccess {
 	my $c = shift;
 	return 1 if $VOID_ACCESS_BUCKET eq '';
 	return (($c->GetAccountBucket($VOID_ACCESS_BUCKET) || 0) == 1);
+}
+
+# Rift spell damage cap (2026-12-05): a single spell hit from a rift NPC can't take more than
+# 25% of the player's max HP (spells land much more often now that penetration tracks gear).
+# The return value replaces the damage; 0 leaves it unchanged.
+my $RIFT_SPELL_HIT_CAP_PCT = 25;
+sub EVENT_DAMAGE_TAKEN {
+	return 0 unless $instanceid && $spell_id && $spell_id != 65535 && !$is_damage_shield;
+	my $cap = int($client->GetMaxHP() * $RIFT_SPELL_HIT_CAP_PCT / 100);
+	return 0 if $cap < 1 || $damage <= $cap;
+	my $src = $entity_list->GetMobID($entity_id);
+	return 0 unless $src && $src->IsNPC() && !$src->GetOwnerID();
+	# Greater Rifts, and the Hold the Line arena (anguish instance version 60)
+	return 0 if quest::get_data("gr_tier_$instanceid") eq '' && !($zonesn eq 'anguish' && $instanceversion == 60);
+	return $cap;
 }

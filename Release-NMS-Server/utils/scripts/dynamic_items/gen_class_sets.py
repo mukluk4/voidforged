@@ -73,6 +73,7 @@ s = json.load(open(sys.argv[3]))
 out_path = sys.argv[4]
 item_cols = [r[0] for r in query("SELECT column_name FROM information_schema.columns WHERE table_schema = DATABASE() "
                                  "AND table_name = 'items' ORDER BY ordinal_position")]
+CLASS_ICONS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tier_gear.json'))).get('class_icons', {})
 LOOK_COLS = ['slots', 'material', 'icon', 'idfile', 'weight', 'size']
 
 items = []                                    # (id, class id, piece)
@@ -102,6 +103,9 @@ for item_id, cid, p in items:
         over['material'] = str(look.get('chest_material', look['material']) if p['name'] == 'Chestguard' else look['material'])
         over['color'] = str(0xFF000000 | int(look['color'], 16))
         over['icon'] = str(s['icons'][str(look['material'])][str(p['block'])])
+    ci = CLASS_ICONS.get(str(cid), {}).get('1', {}).get(str(p['block']))
+    if ci:
+        over['icon'] = str(ci)
     cols = ', '.join(f'`{c}`' for c in item_cols)
     vals = ', '.join(over.get(c, f'`{c}`') for c in item_cols)
     sql.append(f'INSERT INTO items ({cols}) SELECT {vals} FROM items WHERE id = {s["shell_item"]};')

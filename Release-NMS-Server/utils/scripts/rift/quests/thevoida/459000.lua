@@ -6,6 +6,7 @@
 
 local rift = require("rift_core")
 local RIFT_ZONE_POOL = require("rift_zones")
+local nemesis = require("nemesis")
 
 -- Active rift record: "instance_id,zone_id,x,y,z,h"
 local function get_active_rift(char_id)
@@ -106,13 +107,21 @@ function event_say(e)
     local client = e.other
     local message = e.message
 
+    -- GM-only "gm nemesis ..." test commands (nemesis.lua)
+    if nemesis.gm(client, message) then return end
+
     if message:findi("hail") then
         e.self:Say(string.format(
             "Ah, %s. Another mind drawn to the edge of everything. I am Zebuxoruk, and the Chronal Fabric is unraveling because of %s.",
             client:GetName(), link("me")
         ))
         e.self:Say("Ask, and I will tell you of " .. link("the Fabric") .. ", or step into the " .. link("rifts") .. " and mend it with your own hands.")
+        e.self:Say("And beware the " .. link("nemeses") .. ": things that tasted mortal blood in a Fracture and slipped free with a name.")
         offer_heart(e.self, client)
+
+    elseif message:findi("nemes") then
+        e.self:Say("When a Fracture's creature kills, sometimes it learns it can leave. It takes a name and hunts other Fractures, stronger with every death it causes, and the Fabric sets a price on it.")
+        nemesis.list(client)
 
     elseif message:findi("^me$") or message:findi("who are you") then
         e.self:Say("For the crime of sharing what I knew, the Pantheon bound me in a prison woven through time itself, so that I could never escape it, not in any age.")
@@ -198,7 +207,11 @@ function OpenRiftInstance(client, tier, npc)
     end
     local pool = {}
     for _, z in ipairs(RIFT_ZONE_POOL) do
-        if rift.in_season(z.short_name) and (all_hailstone or not z.hailstone_only) then table.insert(pool, z) end
+        if rift.in_season(z.short_name) and (all_hailstone or not z.hailstone_only) then
+            -- event zones can count more than once (rift_config zone_events weight)
+            local ev = rift.zone_event(z.short_name)
+            for _ = 1, math.max(1, (ev and ev.weight) or 1) do table.insert(pool, z) end
+        end
     end
     local zone = pool[math.random(1, #pool)]
 

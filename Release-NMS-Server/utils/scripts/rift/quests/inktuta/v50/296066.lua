@@ -67,8 +67,8 @@ function event_timer(e)
     elseif e.timer == "check_hp" then
         if e.self:GetHP() < (tonumber(e.self:GetEntityVariable("shake_hp")) or 0) - 100 then
             eq.stop_timer(e.timer)
-            e.self:CastSpell(2490, e.self:GetHateRandom():GetID()) -- Detonation
-            e.self:Emote("shudders and explodes!")
+            -- 2026-12-08: Detonation pulled from the raid portal fight (user); the Mirror just fades
+            e.self:Emote("shudders and fades away!")
             eq.depop()
         end
     end

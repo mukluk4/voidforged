@@ -1,0 +1,5 @@
+{"zone": "najena", "version": 9, "safe": [-22, 229, 1], "safe_clear": 60,
+ "roles": {"trash": [[44001, 70], [44002, 30]], "named": [[44010, 100]], "boss": [[44020, 100]]},
+ "auto": {"role": "trash", "count": 40, "spacing": 45, "seed": 3, "indoor": true},
+ "points": [[-140, 360, 1, 128, "boss"], [300, 0, 1, 0, "named"]],
+ "controller_npc": 1200099}

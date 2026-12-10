@@ -12,24 +12,28 @@ namespace VoidPatcher
 	{
 		readonly string gameDir;
 		readonly string url;
+		string hailstoneDir;
 
 		readonly TextBox log = new TextBox();
 		readonly ProgressBar bar = new ProgressBar();
 		readonly Label status = new Label();
 		readonly Button patchButton = new Button();
 		readonly Button playButton = new Button();
+		readonly Button hailstoneButton = new Button();
+		readonly LinkLabel hailstoneFolder = new LinkLabel();
 		readonly CheckBox verifyAll = new CheckBox();
 
 		CancellationTokenSource cts;
 		bool busy;
 
-		public MainForm(string gameDir, string url)
+		public MainForm(string gameDir, string url, string hailstoneDir)
 		{
 			this.gameDir = gameDir;
 			this.url = url;
+			this.hailstoneDir = hailstoneDir;
 
 			Text = "Voidforged Patcher " + Program.Version;
-			ClientSize = new Size(640, 400);
+			ClientSize = new Size(640, 416);
 			FormBorderStyle = FormBorderStyle.FixedSingle;
 			MaximizeBox = false;
 			StartPosition = FormStartPosition.CenterScreen;
@@ -55,10 +59,10 @@ namespace VoidPatcher
 			bar.Maximum = 1000;
 
 			verifyAll.Text = "Check every file (slower, fixes damaged files)";
-			verifyAll.SetBounds(12, 356, 330, 24);
+			verifyAll.SetBounds(12, 352, 290, 24);
 
 			patchButton.Text = "Patch";
-			patchButton.SetBounds(400, 352, 110, 32);
+			patchButton.SetBounds(306, 352, 100, 32);
 			patchButton.Click += (s, e) => {
 				if (busy) {
 					cts?.Cancel();
@@ -68,11 +72,21 @@ namespace VoidPatcher
 			};
 
 			playButton.Text = "Play";
-			playButton.SetBounds(518, 352, 110, 32);
+			playButton.SetBounds(412, 352, 100, 32);
 			playButton.Enabled = false;
 			playButton.Click += (s, e) => Play();
 
-			Controls.AddRange(new Control[] { log, status, bar, verifyAll, patchButton, playButton });
+			hailstoneButton.Text = "Play Hailstone";
+			hailstoneButton.SetBounds(518, 352, 110, 32);
+			hailstoneButton.Enabled = false;
+			hailstoneButton.Click += (s, e) => PlayHailstone();
+
+			hailstoneFolder.SetBounds(12, 390, 616, 20);
+			hailstoneFolder.AutoEllipsis = true;
+			hailstoneFolder.LinkClicked += (s, e) => PickHailstoneFolder();
+			ShowHailstoneFolder();
+
+			Controls.AddRange(new Control[] { log, status, bar, verifyAll, patchButton, playButton, hailstoneButton, hailstoneFolder });
 
 			Shown += (s, e) => StartPatch();
 			FormClosing += (s, e) => cts?.Cancel();
@@ -102,6 +116,7 @@ namespace VoidPatcher
 			cts = new CancellationTokenSource();
 			patchButton.Text = "Cancel";
 			playButton.Enabled = false;
+			hailstoneButton.Enabled = false;
 			verifyAll.Enabled = false;
 			bar.Value = 0;
 
@@ -146,6 +161,7 @@ namespace VoidPatcher
 			}
 
 			playButton.Enabled = ok;
+			hailstoneButton.Enabled = ok;
 			if (ok) {
 				bar.Value = 1000;
 				playButton.Focus();
@@ -164,6 +180,69 @@ namespace VoidPatcher
 				MessageBox.Show(this, "Could not start EverQuest: " + ex.Message, "Voidforged Patcher",
 					MessageBoxButtons.OK, MessageBoxIcon.Error);
 			}
+		}
+
+		// Hailstone runs from its own folder and reads the patched EverQuest files from ours (--game-dir)
+		void PlayHailstone()
+		{
+			if (!File.Exists(Path.Combine(hailstoneDir ?? "", "hailstone.exe")) && !PickHailstoneFolder()) {
+				return;
+			}
+
+			try {
+				Process.Start(new ProcessStartInfo(Path.Combine(hailstoneDir, "hailstone.exe"), "--game-dir \"" + gameDir + "\"") {
+					WorkingDirectory = hailstoneDir,
+					UseShellExecute = false,
+				});
+				Close();
+			} catch (Exception ex) {
+				MessageBox.Show(this, "Could not start Hailstone: " + ex.Message, "Voidforged Patcher",
+					MessageBoxButtons.OK, MessageBoxIcon.Error);
+			}
+		}
+
+		// Asks for the folder that holds hailstone.exe and remembers it in VoidPatcher.ini. False if cancelled.
+		bool PickHailstoneFolder()
+		{
+			using (var dlg = new FolderBrowserDialog()) {
+				dlg.Description = "Choose the folder that has hailstone.exe in it";
+				dlg.ShowNewFolderButton = false;
+				if (Directory.Exists(hailstoneDir ?? "")) {
+					dlg.SelectedPath = hailstoneDir;
+				}
+
+				while (true) {
+					if (dlg.ShowDialog(this) != DialogResult.OK) {
+						return false;
+					}
+
+					if (File.Exists(Path.Combine(dlg.SelectedPath, "hailstone.exe"))) {
+						break;
+					}
+
+					MessageBox.Show(this, "There is no hailstone.exe in:\n\n" + dlg.SelectedPath, "Voidforged Patcher",
+						MessageBoxButtons.OK, MessageBoxIcon.Warning);
+				}
+
+				hailstoneDir = dlg.SelectedPath.TrimEnd('\\');
+			}
+
+			try {
+				Program.SaveSetting("hailstone", hailstoneDir);
+			} catch (Exception ex) {
+				AppendLog("Could not save the Hailstone folder: " + ex.Message);
+			}
+
+			AppendLog("Hailstone folder: " + hailstoneDir);
+			ShowHailstoneFolder();
+			return true;
+		}
+
+		void ShowHailstoneFolder()
+		{
+			hailstoneFolder.Text = File.Exists(Path.Combine(hailstoneDir ?? "", "hailstone.exe"))
+				? "Hailstone folder: " + hailstoneDir + "  (change)"
+				: "Using Hailstone? Choose its folder";
 		}
 
 		void AppendLog(string msg)

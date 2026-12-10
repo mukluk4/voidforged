@@ -43,30 +43,46 @@ local function is_spell(spell_id)
 end
 
 -- Damage from Thorns, Reflective and Storm is queued and dealt from a short timer, never from
--- inside a damage event: [npc entity id] = { [target entity id] = { amount, spell_id } }
+-- inside a damage event: [npc entity id] = { [target entity id] = { [spell_id] = amount } }
+-- The delivery timer is armed once and not pushed back by later hits, and everything delivered to
+-- one player in a second is capped at RETALIATE_CAP_PCT of their max HP (2026-12-07 raid review).
 local pending = {}
+local RETALIATE_CAP_PCT = 15
+local dealt = {}  -- [npc entity id] = { [target entity id] = { sec = os.time(), amount } }
 
 local function queue_damage(npc, target, amount, spell_id)
     if amount <= 0 then return end
-    local by_npc = pending[npc:GetID()] or {}
-    pending[npc:GetID()] = by_npc
-    local entry = by_npc[target:GetID()]
-    if entry and entry.spell_id == spell_id then
-        entry.amount = entry.amount + amount
-    else
-        by_npc[target:GetID()] = { amount = amount, spell_id = spell_id }
+    local by_npc = pending[npc:GetID()]
+    if not by_npc then
+        by_npc = {}
+        pending[npc:GetID()] = by_npc
+        eq.set_timer("affix_retaliate", 100)
     end
-    eq.set_timer("affix_retaliate", 100)
+    local entry = by_npc[target:GetID()] or {}
+    by_npc[target:GetID()] = entry
+    entry[spell_id] = (entry[spell_id] or 0) + amount
 end
 
 local function deal_pending(npc)
     local by_npc = pending[npc:GetID()]
     pending[npc:GetID()] = nil
     if not by_npc then return end
-    for target_id, entry in pairs(by_npc) do
+    local now = os.time()
+    local seen = dealt[npc:GetID()] or {}
+    dealt[npc:GetID()] = seen
+    for target_id, spells in pairs(by_npc) do
         local mob = eq.get_entity_list():GetMobID(target_id)
         if mob.valid and mob:GetHP() > 0 then
-            mob:Damage(npc, entry.amount, entry.spell_id, 0)
+            local rec = seen[target_id]
+            if not rec or rec.sec ~= now then rec = { sec = now, amount = 0 }; seen[target_id] = rec end
+            local room = math.floor(mob:GetMaxHP() * RETALIATE_CAP_PCT / 100) - rec.amount
+            for spell_id, amount in pairs(spells) do
+                if room <= 0 then break end
+                local hit = math.min(amount, room)
+                room = room - hit
+                rec.amount = rec.amount + hit
+                mob:Damage(npc, hit, spell_id, 0)
+            end
         end
     end
 end
@@ -171,6 +187,12 @@ function affixes.try_initialize(npc, opts)
     local surname = table.concat(chosen, " ")
     if title then surname = surname .. " " .. title end
     npc:ChangeLastName(surname)
+    -- At spawn the name packet reaches clients before the mob does, so send it again shortly after
+    npc:SetEntityVariable("affix_surname", surname)
+    eq.set_timer("affix_name", 1000)
+    for name, nimbus in pairs(cfg.affix_nimbus or {}) do
+        if affixes.has(npc, name) then npc:AddNimbusEffect(nimbus) end
+    end
 
     local hp_mult = opts.hp_mult or 1.5
     if affixes.has(npc, "Juggernaut") then
@@ -310,14 +332,30 @@ local function phase_warn(npc)
 end
 
 -- Storm: chain lightning from a random player through the nearest players and pets
+-- The emote names the target; the strike lands STORM.warn_ms later (2026-11-30: players asked for time to
+-- react), jumping through whoever is near the target at that moment, so spreading out helps.
 local function storm(npc)
     local targets = hated_players(npc)
     if #targets == 0 then return end
 
     local current = targets[math.random(1, #targets)]
+    npc:SetEntityVariable("storm_target", tostring(current:GetID()))
+    npc:Emote(string.format(" gathers a storm above %s!", current:GetCleanName()))
+    eq.set_timer("affix_storm", STORM.warn_ms or 2500)
+end
+
+local function storm_strike(npc)
+    local id = tonumber(npc:GetEntityVariable("storm_target")) or 0
+    npc:DeleteEntityVariable("storm_target")
+    local targets = hated_players(npc)
+    local current
+    for _, m in ipairs(targets) do
+        if m:GetID() == id then current = m end
+    end
+    if not current then return end  -- target died, zoned or dropped off the hate list
+
     local damage = math.floor(npc:GetMaxDMG() * STORM.damage_mult)
     local hit = { [current:GetID()] = true }
-    npc:Emote(string.format(" calls down a storm on %s!", current:GetCleanName()))
 
     for jump = 0, STORM.jumps do
         queue_damage(npc, current, damage, STORM.spell)
@@ -352,13 +390,32 @@ function affixes.on_timer(e)
     local npc = e.self
     local t = e.timer
 
-    if t == "affix_split" then
+    if t == "affix_name" then
+        eq.stop_timer(t)
+        npc:ChangeLastName(npc:GetEntityVariable("affix_surname"))
+        -- the nimbus has the same spawn-packet race as the name, so send it again too
+        for name, nimbus in pairs(cfg.affix_nimbus or {}) do
+            if affixes.has(npc, name) then npc:RemoveNimbusEffect(nimbus); npc:AddNimbusEffect(nimbus) end
+        end
+        return
+    elseif t == "affix_split" then
         eq.stop_timer(t)
         affixes.split(npc)
         return
     elseif t == "affix_retaliate" then
         eq.stop_timer(t)
         deal_pending(npc)
+        return
+    elseif t == "affix_arcane" then
+        eq.stop_timer(t)
+        if npc:IsEngaged() then
+            npc:Emote(" unleashes spinning arcs of arcane energy!")
+            npc:SpellFinished(SPELL.ARCANE_BOLTS, npc)
+        end
+        return
+    elseif t == "affix_storm" then
+        eq.stop_timer(t)
+        storm_strike(npc)
         return
     elseif t == "affix_enrage" then
         eq.stop_timer(t)
@@ -385,12 +442,12 @@ function affixes.on_timer(e)
     npc:SetEntityVariable("affix_pulses", tostring(pulses))
 
     for affix in string.gmatch(affixes.get(npc) or "", "[^,]+") do
-        if affix == "Molten" then
+        if affix == "Molten" and pulses % (cfg.molten_every or 1) == 0 then
             npc:Emote("'s body erupts with searing heat!")
             npc:SpellFinished(SPELL.MOLTEN_PULSE, npc)
-        elseif affix == "Arcane" then
-            npc:Emote(" unleashes spinning arcs of arcane energy!")
-            npc:SpellFinished(SPELL.ARCANE_BOLTS, npc)
+        elseif affix == "Arcane" and pulses % (cfg.arcane_every or 1) == 0 then
+            -- Half a pulse after Molten, so the two never land in the same second
+            eq.set_timer("affix_arcane", math.floor(cfg.pulse_ms / 2))
         elseif affix == "Vortex" and pulses % VORTEX.every_pulses == 0 then
             vortex_pull(npc)
         elseif affix == "Warded" and pulses % WARDED.every_pulses == 1 % WARDED.every_pulses then
@@ -520,9 +577,26 @@ end
 -- Call from event_death (the NPC is still alive enough to cast)
 function affixes.on_death(npc)
     pending[npc:GetID()] = nil  -- its timer dies with it
-    if affixes.has(npc, "Molten") then
-        npc:Emote(" explodes in a cataclysmic burst of fire!")
-        npc:SpellFinished(SPELL.MOLTEN_DEATH, npc)
+    dealt[npc:GetID()] = nil
+    -- 2026-12-08: raid portal bosses (instance version 50) leave no ember: it only killed players after the win
+    if affixes.has(npc, "Molten") and eq.get_zone_instance_version() ~= 50 then
+        -- 2026-12-07: the blast no longer lands the instant it dies. An invisible ember (Rift_Ember.lua) is left
+        -- where it fell and bursts after cfg.molten_death_delay_ms, so players can step clear. It carries the
+        -- champion's level, spell scale and spell penetration so the hit is as strong as before.
+        local ember = eq.spawn2(cfg.npc_ember or 1200025, 0, 0, npc:GetX(), npc:GetY(), npc:GetZ(), npc:GetHeading())
+        if ember.valid then
+            ember = ember:CastToNPC()
+            ember:ModifyNPCStat("level", tostring(npc:GetLevel()))
+            ember:ModifyNPCStat("spellscale", tostring(npc:GetSpellScale()))
+            ember:SetSpecialAbility(43, npc:GetSpecialAbility(43))
+            ember:SetSpecialAbilityParam(43, 0, npc:GetSpecialAbilityParam(43, 0))
+            ember:SetEntityVariable("ember_spell", tostring(SPELL.MOLTEN_DEATH))
+            ember:SetEntityVariable("ember_delay", tostring(cfg.molten_death_delay_ms or 3000))
+            npc:Emote(" collapses, its core blazing white-hot. Get clear before it bursts!")
+        else
+            npc:Emote(" explodes in a cataclysmic burst of fire!")
+            npc:SpellFinished(SPELL.MOLTEN_DEATH, npc)
+        end
     end
 end
 

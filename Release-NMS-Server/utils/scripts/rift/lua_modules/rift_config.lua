@@ -63,14 +63,14 @@ return {
     -- Spell penetration: every rift NPC's spells are this much harder to resist (NPC special ability 43,
     -- Casting Resist Difficulty). The resist roll is 0-200 against resist + modifiers, so without this,
     -- players past ~200 resist shrug off everything. -(base + per_tier * tier), never past max.
-    spell_penetration = { base = 400, per_tier = 2.8, max = 1200 },
+    spell_penetration = { base = 500, per_tier = 5, max = 3000 },  -- 2026-12-05: T3-geared players have 1800-2000+ resist (was 400 / 2.8 / 1200)
 
     -- Melee penetration for every rift NPC, also from tier 1 (base + per_tier * tier, never past max):
     --   heroic_strikethrough: each point cancels 25 of the player's heroic DEX (riposte/parry/block) and
     --                         heroic AGI (dodge) from gear, i.e. 1% off each of those avoid rolls
     --   counter_avoid:        % cut to the player's whole riposte/parry/block/dodge chance (special ability 44)
-    heroic_strikethrough = { base = 0, per_tier = 0.1,  max = 50 },  -- +1 every 10 tiers, 50 at tier 500 (2026-11-30, was 0.05/25)
-    counter_avoid        = { base = 0, per_tier = 0.1,  max = 50 },  -- +1% every 10 tiers, up to 50% at tier 500 (2026-11-30, was 20)
+    heroic_strikethrough = { base = 0, per_tier = 0.125, max = 62 },  -- +25% 2026-12-05 (was 0.1/50; 2026-11-30 was 0.05/25)
+    counter_avoid        = { base = 0, per_tier = 0.125, max = 62 },  -- +25% 2026-12-05 (was 0.1/50; 2026-11-30 was 20)
 
     -- The mobs' own resists: a flat amount added per tier (AC still grows 3% per tier). Multiplying them
     -- made players' spells unlandable past ~tier 50; this adds +25 by tier 100, +100 at most (tier 400)
@@ -101,6 +101,17 @@ return {
             molten_death = 733,   -- Supernova: fire PBAoE, 854 dmg
             arcane_bolts = 1653,  -- Jyll's Static Pulse: magic PBAoE, 495 dmg
         },
+        -- 2026-12-07 trim: Molten/Arcane killed ~1 in 5 rifts at 18-23k a hit every 4s; now every 2nd pulse (~8s)
+        molten_every = 2,
+        arcane_every = 2,
+        -- 2026-12-07: Supernova (Molten death) bursts from an invisible ember this long after the kill
+        molten_death_delay_ms = 3000,
+        -- 2026-12-07: lasting nimbus per affix so players can spot the dangerous ones
+        affix_nimbus = {
+            Molten = 460,   -- Nimbus of the Molten Pyrilen
+            Storm  = 448,   -- Nimbus of the Storm Lord (chain lightning)
+        },
+        npc_ember = 1200025,      -- Rift_Ember: invisible, untargetable (copy of the rift controller)
         vortex   = {
             every_pulses  = 3,    -- pulls once every 3rd pulse (~12s)
             min_distance  = 30,   -- only players farther than this get pulled, never the one in melee
@@ -202,8 +213,9 @@ return {
     },
 
     -- Event zones (by short name): season = the only dates (month-day, Central server clock, can wrap the
-    -- new year) it can be picked for a new rift; reward_mult = shards and platinum multiplier for clears there
+    -- new year) it can be picked for a new rift; reward_mult = shards and platinum multiplier for clears there;
+    -- weight = how many times it counts in the random zone pick (default 1)
     zone_events = {
-        vfyule = { season = { from = "12-01", to = "01-05" }, reward_mult = 2 },
+        vfyule = { season = { from = "12-01", to = "01-05" }, reward_mult = 3, weight = 10 },
     },
 }

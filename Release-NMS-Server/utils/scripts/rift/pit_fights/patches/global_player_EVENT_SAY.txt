@@ -1,0 +1,34 @@
+# Pit Fights: paste this block as the FIRST lines inside "sub EVENT_SAY {" in quests/global/global_player.pl
+# (the server runs only one global player script, so this can't ship as its own file).
+#
+# 1. GM commands: a GM (status 100+) says "pitfights <command>" anywhere in The Void or The Arena Two. It is stored in the
+#    ab_gm_cmd bucket and the zone's Pit Bookie (1220000, or 1220003 in the arena) is signalled; the Bookie runs it and answers the GM. This
+#    works while the Bookie is hidden (Pit Fights off or in test). "pitfights help" lists the commands.
+# 2. The [Watch the fight] link in arena announcements: clicking it makes the player say "arena watch"
+#    silently. While the ab_gate bucket exists (from 30 minutes before a fight until 2 minutes after it), it
+#    moves them to the arena stands.
+
+    if ($text =~ /^pitfights\b\s*(.*)$/i && $status >= 100) {   # Pit Fights: GM commands
+        my $cmd = $1;
+        if ($zonesn ne "thevoida" && $zonesn ne "arena2") {
+            $client->Message(15, "[Pit Fights] GM commands work in The Void and The Arena Two (where the Pit Bookies are).");
+            return;
+        }
+        quest::set_data("ab_gm_cmd", $client->CharacterID() . "|" . ($cmd eq "" ? "help" : $cmd), 60);
+        quest::signalwith($zonesn eq "arena2" ? 1220003 : 1220000, 1);   # the Bookie in this zone
+        return;
+    }
+    if ($text eq "arena watch") {   # Pit Fights: the [Watch the fight] link
+        my $gate = quest::get_data("ab_gate");
+        if (!$gate) {
+            $client->Message(15, "The arena isn't open right now. The Pit Bookie in The Void knows when it opens.");
+            return;
+        }
+        if ($client->GetAggroCount() > 0) {
+            $client->Message(15, "Finish your fight first, then click the link again.");
+            return;
+        }
+        my ($zone_id, $x, $y, $z, $h) = split(/\|/, $gate);
+        $client->MovePC($zone_id, $x, $y, $z, $h);
+        return;
+    }

@@ -30,6 +30,7 @@
 #include "../common/light_source.h"
 #include "../common/emu_constants.h"
 #include "combat_record.h"
+#include "../common/dynamic_item_structs.h"
 #include "event_codes.h"
 
 #include <any>
@@ -1423,6 +1424,20 @@ public:
 	Trade* trade;
 
 	uint32 GetClassesBits() const;
+
+	// Dynamic item % rolls and armor set bonuses: players from worn gear, main pets from their pet bag
+	EQ::DynamicItemBonuses dynamic_item_bonuses;
+	bool UsesDynamicItemBonuses();
+	std::vector<uint16> m_set_bonus_sympathetic; // active set bonus spell-cast procs, rebuilt with the bonuses
+	std::vector<uint16> m_set_bonus_focus;       // active set bonus focus spells, rebuilt with the bonuses
+	std::set<uint16>    m_set_bonus_procs;       // weapon procs added by set bonuses, so they can be removed
+	const std::vector<uint16> &GetSetBonusSympatheticSpells() const { return m_set_bonus_sympathetic; }
+	const std::vector<uint16> &GetSetBonusFocusSpells() const { return m_set_bonus_focus; }
+	// set id -> pieces worn that count; class_bits 0 = this mob's own classes
+	std::unordered_map<uint32, uint32> CountEquippedArmorSetPieces(uint32 class_bits = 0);
+	// One set's earned bonus lines: stats, affixes, worn spells, focus and sympathetic spells; procs go to wanted_procs
+	void ApplyArmorSetBonusLines(uint32 set_id, uint32 piece_count, uint32 class_bits, StatBonuses *b, std::set<uint16> &wanted_procs);
+	void SyncSetBonusProcs(const std::set<uint16> &wanted_procs);
 	bool HasClass(uint8 player_class, uint32 bitmask = 0) const;
 
 	bool ShieldAbility(uint32 target_id, int shielder_max_distance = 15, int shield_duration = 12000, int shield_target_mitigation = 50, int shielder_mitigation = 75, bool use_aa = false, bool can_shield_npc = true);

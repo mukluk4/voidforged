@@ -18,12 +18,55 @@ function event_spawn(e)
     local boss = portal.boss_by_npc_id(info.boss_id)
     if not boss then return end
 
-    eq.spawn2(boss.npc_id, 0, 0, boss.spawn[1], boss.spawn[2], boss.spawn[3], boss.spawn[4])
+    -- The boss is spawned a second later, not inside this spawn event: the Txevu Matriarch (encounter
+    -- script) spawned from here twice came up without the raid scaling (2026-11-29)
     e.self:SetEntityVariable("raid_idle", "0")
-    eq.set_timer("raid_watch", 5000)
+    eq.set_timer("raid_spawn", 1000)
+end
+
+local function raid_log(line)
+    local f = io.open("/data/logs/raid_portal.log", "a")
+    if f then
+        f:write(os.date("!%Y-%m-%d %H:%M:%S") .. " UTC " .. line .. "\n")
+        f:close()
+    end
+end
+
+-- Spawns the boss; 2 seconds later checks it got the raid scaling (plugins/raid_portal.pl sets
+-- no_loot_offers with it) and, once, swaps an unscaled boss for a fresh one
+local function spawn_boss(e, boss, retry)
+    eq.spawn2(boss.npc_id, 0, 0, boss.spawn[1], boss.spawn[2], boss.spawn[3], boss.spawn[4])
+    -- 2026-12-08: the Txevu Matriarch's encounter no longer has a spawn handler (it blocked her
+    -- raid scaling); tell her to start her bearer buffs once she is up
+    if boss.npc_id == 297056 then eq.signal(297056, 9077, 1000) end
+    e.self:SetEntityVariable("raid_spawn_retry", retry and "1" or "0")
+    eq.set_timer("raid_check", 2000)
 end
 
 function event_timer(e)
+    if e.timer == "raid_spawn" or e.timer == "raid_check" then
+        eq.stop_timer(e.timer)
+        local instance_id = eq.get_zone_instance_id()
+        local info = portal.get_instance(instance_id)
+        local boss = info and portal.boss_by_npc_id(info.boss_id)
+        if not boss then return end
+        if e.timer == "raid_spawn" then
+            spawn_boss(e, boss, false)
+            eq.set_timer("raid_watch", 5000)
+            return
+        end
+        local spawned = eq.get_entity_list():GetNPCByNPCTypeID(boss.npc_id)
+        if spawned and spawned.valid and not spawned:EntityVariableExists("no_loot_offers") then
+            local retry = e.self:GetEntityVariable("raid_spawn_retry") == "1"
+            raid_log(string.format("controller %s inst %d: %s spawned without raid scaling%s", eq.get_zone_short_name(),
+                instance_id, boss.name, retry and " again, left up" or ", respawning"))
+            if not retry then
+                spawned:Depop(false)
+                spawn_boss(e, boss, true)
+            end
+        end
+        return
+    end
     if e.timer ~= "raid_watch" then return end
 
     local instance_id = eq.get_zone_instance_id()

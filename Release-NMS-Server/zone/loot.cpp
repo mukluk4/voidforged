@@ -727,6 +727,24 @@ void NPC::AddItem(
 
 // Pet bags: equip a copy of the owner's own item, so rolled (dynamic) stats and augments come along.
 // The rolled data also decides which item wins a slot.
+// Players' main pets: tier sets in the pet bag count like worn sets, gated by the owner's classes. Stats, affixes,
+// worn spells, procs, focus and sympathetic spells apply; the nimbus and the cooldown cut stay player-only.
+void NPC::CheckPetArmorSetBonuses(StatBonuses *b)
+{
+	m_set_bonus_sympathetic.clear();
+	m_set_bonus_focus.clear();
+	std::set<uint16> wanted_procs;
+	if (UsesDynamicItemBonuses()) {
+		const uint32 class_bits = GetOwner()->GetClassesBits();
+		for (const auto &[set_id, pieces] : CountEquippedArmorSetPieces(class_bits)) {
+			ApplyArmorSetBonusLines(set_id, pieces, class_bits, b, wanted_procs);
+		}
+	}
+	if (!wanted_procs.empty() || !m_set_bonus_procs.empty()) {
+		SyncSetBonusProcs(wanted_procs);
+	}
+}
+
 void NPC::AddPetBagItem(const EQ::ItemInstance *src)
 {
 	if (!src || !src->GetItem()) {

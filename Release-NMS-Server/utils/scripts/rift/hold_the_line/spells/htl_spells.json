@@ -1,0 +1,340 @@
+{
+  "_comment": [
+    "Hold the Line spells: the 10 Chronal buff clickies (Warden vendor), the feast (chest item 810012) and the two procs.",
+    "Each spell copies `copy` (icon, particles, sounds, texts) and then: all 12 effect slots blanked, `effects` written",
+    "as slot: [effect id, base, limit, max, formula], and `set` columns overwritten. A limit that names another key is",
+    "that spell's id. Self-only (targettype 6), 2 hours (1200 ticks, formula 3 = level x 30 capped at 1200).",
+    "gen_htl_spells.py writes the SQL and adds the lines to a client spells_us.txt (the client must know clicked buffs).",
+    "lure: the 0-damage pull clicky (810021): 100 hate at 250 range, instant."
+  ],
+  "defaults": {
+    "targettype": 6,
+    "buffduration": 1200,
+    "buffdurationformula": 3,
+    "goodEffect": 1,
+    "spellgroup": 0
+  },
+  "spells": [
+    {
+      "key": "bulwark",
+      "id": 44850,
+      "name": "Chronal Bulwark",
+      "copy": 1447,
+      "effects": {
+        "1": [
+          69,
+          4000,
+          0,
+          0
+        ],
+        "2": [
+          1,
+          200,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "key": "mind",
+      "id": 44851,
+      "name": "Chronal Mind",
+      "copy": 3360,
+      "effects": {
+        "1": [
+          97,
+          3000,
+          0,
+          0
+        ],
+        "2": [
+          15,
+          40,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "key": "fury",
+      "id": 44852,
+      "name": "Chronal Fury",
+      "copy": 1377,
+      "effects": {
+        "1": [
+          2,
+          250,
+          0,
+          0
+        ],
+        "2": [
+          119,
+          30,
+          0,
+          0
+        ],
+        "3": [
+          169,
+          15,
+          -1,
+          0
+        ]
+      }
+    },
+    {
+      "key": "bastion",
+      "id": 44853,
+      "name": "Prismatic Bastion",
+      "copy": 5294,
+      "effects": {
+        "1": [
+          46,
+          150,
+          0,
+          0
+        ],
+        "2": [
+          47,
+          150,
+          0,
+          0
+        ],
+        "3": [
+          48,
+          150,
+          0,
+          0
+        ],
+        "4": [
+          49,
+          150,
+          0,
+          0
+        ],
+        "5": [
+          50,
+          150,
+          0,
+          0
+        ],
+        "6": [
+          370,
+          150,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "key": "thorns",
+      "id": 44854,
+      "name": "Chronal Thorns",
+      "copy": 3448,
+      "effects": {
+        "1": [
+          59,
+          -350,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "key": "guard",
+      "id": 44855,
+      "name": "Chronal Guard",
+      "copy": 3247,
+      "effects": {
+        "1": [
+          85,
+          "strike",
+          100,
+          0
+        ]
+      }
+    },
+    {
+      "key": "symp",
+      "id": 44856,
+      "name": "Chronal Sympathy",
+      "copy": 1410,
+      "effects": {
+        "1": [
+          339,
+          10,
+          "echo",
+          0
+        ]
+      }
+    },
+    {
+      "key": "aegis",
+      "id": 44857,
+      "name": "Chronal Aegis",
+      "copy": 3343,
+      "effects": {
+        "1": [
+          78,
+          6000,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "key": "stride",
+      "id": 44858,
+      "name": "Chronal Stride",
+      "copy": 1776,
+      "effects": {
+        "1": [
+          3,
+          70,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "key": "ascent",
+      "id": 44859,
+      "name": "Chronal Ascent",
+      "copy": 970,
+      "effects": {
+        "1": [
+          57,
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "key": "feast",
+      "id": 44860,
+      "name": "Feast of the Line",
+      "copy": 1940,
+      "effects": {
+        "1": [
+          4,
+          60,
+          0,
+          0
+        ],
+        "2": [
+          5,
+          60,
+          0,
+          0
+        ],
+        "3": [
+          6,
+          60,
+          0,
+          0
+        ],
+        "4": [
+          7,
+          60,
+          0,
+          0
+        ],
+        "5": [
+          8,
+          60,
+          0,
+          0
+        ],
+        "6": [
+          9,
+          60,
+          0,
+          0
+        ],
+        "7": [
+          10,
+          60,
+          0,
+          0
+        ],
+        "8": [
+          0,
+          200,
+          0,
+          0
+        ],
+        "9": [
+          15,
+          20,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "key": "strike",
+      "id": 44861,
+      "name": "Chronal Strike",
+      "copy": 1439,
+      "effects": {
+        "1": [
+          0,
+          -3500,
+          0,
+          -3500,
+          100
+        ]
+      },
+      "set": {
+        "targettype": 5,
+        "buffduration": 0,
+        "buffdurationformula": 0,
+        "goodEffect": 0
+      }
+    },
+    {
+      "key": "echo",
+      "id": 44862,
+      "name": "Chronal Echo",
+      "copy": 57,
+      "effects": {
+        "1": [
+          0,
+          -3000,
+          0,
+          -3000,
+          100
+        ]
+      },
+      "set": {
+        "targettype": 5,
+        "buffduration": 0,
+        "buffdurationformula": 0,
+        "goodEffect": 0
+      }
+    },
+    {
+      "key": "lure",
+      "id": 44863,
+      "name": "Chronal Lure",
+      "copy": 57,
+      "effects": {
+        "1": [
+          92,
+          100,
+          0,
+          0
+        ]
+      },
+      "set": {
+        "targettype": 5,
+        "buffduration": 0,
+        "buffdurationformula": 0,
+        "goodEffect": 0,
+        "range": 250,
+        "cast_time": 0,
+        "recast_time": 0
+      }
+    }
+  ]
+}

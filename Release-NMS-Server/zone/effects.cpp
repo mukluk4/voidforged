@@ -206,8 +206,8 @@ int64 Mob::GetActSpellDamage(uint16 spell_id, int64 value, Mob* target) {
 	}
 
 	// Dynamic item element damage %, applied to the base so focuses and crits build on it
-	if (IsClient()) {
-		value += value * DynamicItemsManager::GetSpellDamagePct(CastToClient()->dynamic_item_bonuses, spell_id) / 100;
+	if (UsesDynamicItemBonuses()) {
+		value += value * DynamicItemsManager::GetSpellDamagePct(dynamic_item_bonuses, spell_id) / 100;
 	}
 
 	// Caster heroic stats: +1% spell damage per 4 Heroic INT/WIS (cast spells and procs)
@@ -450,8 +450,8 @@ int64 Mob::GetActDoTDamage(uint16 spell_id, int64 value, Mob* target, bool from_
 	}
 
 	// Dynamic item element damage % (same as direct damage)
-	if (IsClient()) {
-		value += value * DynamicItemsManager::GetSpellDamagePct(CastToClient()->dynamic_item_bonuses, spell_id) / 100;
+	if (UsesDynamicItemBonuses()) {
+		value += value * DynamicItemsManager::GetSpellDamagePct(dynamic_item_bonuses, spell_id) / 100;
 	}
 
 	// Caster heroic stats (same as direct damage)
@@ -687,8 +687,8 @@ int64 Mob::GetActSpellHealing(uint16 spell_id, int64 value, Mob* target, bool fr
 	}
 
 	// Dynamic item healing %, applied to the base so focuses and crits build on it
-	if (IsClient()) {
-		value += value * CastToClient()->dynamic_item_bonuses.HealAmountPct / 100;
+	if (UsesDynamicItemBonuses()) {
+		value += value * dynamic_item_bonuses.HealAmountPct / 100;
 	}
 
 	EQ::spells::CastingSlot cast_slot = static_cast<EQ::spells::CastingSlot>(Strings::ToUnsignedInt(GetEntityVariable(fmt::format("SpellGemHint_{}", spell_id)), static_cast<uint32>(EQ::spells::CastingSlot::MaxGems)));
@@ -892,8 +892,8 @@ int32 Mob::GetActSpellCost(uint16 spell_id, int32 cost)
 	PercentManaReduction += focus_redux;
 
 	// Mana Efficiency % on dynamic items (capped by Custom:DynManaEfficiencyCap)
-	if (IsClient()) {
-		PercentManaReduction += CastToClient()->dynamic_item_bonuses.ManaEfficiencyPct;
+	if (UsesDynamicItemBonuses()) {
+		PercentManaReduction += dynamic_item_bonuses.ManaEfficiencyPct;
 	}
 
 	cost -= cost * PercentManaReduction / 100;

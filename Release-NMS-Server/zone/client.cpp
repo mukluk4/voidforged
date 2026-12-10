@@ -12357,9 +12357,59 @@ std::vector<int> Client::GetMemmedSpells() {
 	return memmed_spells;
 }
 
+// Voidforged 2026-12-07: multiclass books overflow the 720 slots, and auto-scribe used to put deleted spells
+// straight back at the next zone-in. A spell the player deletes goes on a per-character skip list (data bucket
+// "scribe_skip", comma-separated spell ids); scribing it again from a scroll takes it off.
+// A server-wide list per class combination ("scribe_skip_classes_<classes bitmask>", e.g. 10242 = Cleric/Wizard/
+// Enchanter) is left out of auto-scribe too; those spells can still be scribed from a scroll.
+static void AddSpellIdList(std::set<uint16>& out, const std::string& value) {
+	for (auto s : Strings::Split(value, ',')) {
+		const auto id = Strings::ToInt(Strings::Trim(s));
+		if (id > 0 && id < SPDAT_RECORDS) {
+			out.insert(static_cast<uint16>(id));
+		}
+	}
+}
+
+std::set<uint16> Client::GetScribeSkipSpells() {
+	std::set<uint16> skip;
+	AddSpellIdList(skip, GetBucket("scribe_skip"));
+	return skip;
+}
+
+void Client::SetScribeSkipSpell(uint16 spell_id, bool skip) {
+	auto list = GetScribeSkipSpells();
+	if (skip == (list.count(spell_id) > 0)) {
+		return;
+	}
+
+	if (skip) {
+		list.insert(spell_id);
+	} else {
+		list.erase(spell_id);
+	}
+
+	if (list.empty()) {
+		DeleteBucket("scribe_skip");
+		return;
+	}
+
+	std::vector<std::string> ids;
+	for (const auto id : list) {
+		ids.push_back(std::to_string(id));
+	}
+	SetBucket("scribe_skip", Strings::Join(ids, ","));
+}
+
 std::vector<int> Client::GetScribeableSpells(uint8 min_level, uint8 max_level) {
 	std::vector<int> scribeable_spells;
 	std::unordered_map<uint32, std::vector<uint16>> spell_group_cache = LoadSpellGroupCache(min_level, max_level);
+	std::set<uint16> skip_spells = GetScribeSkipSpells();
+	if (RuleB(Custom, MulticlassingEnabled)) {
+		DataBucketKey class_key;
+		class_key.key = fmt::format("scribe_skip_classes_{}", GetClassesBits());
+		AddSpellIdList(skip_spells, DataBucket::GetData(class_key).value);
+	}
 
 	for (uint16 spell_id = 0; spell_id < SPDAT_RECORDS; ++spell_id) {
 		bool scribeable = true;
@@ -12418,6 +12468,10 @@ std::vector<int> Client::GetScribeableSpells(uint8 min_level, uint8 max_level) {
 		}
 
 		if (HasSpellScribed(spell_id)) {
+			continue;
+		}
+
+		if (skip_spells.count(spell_id)) {
 			continue;
 		}
 
@@ -15348,10 +15402,10 @@ void LoadArmorSetBonuses() {
 	NmsLoadItemSympathetics();
 }
 
-std::unordered_map<uint32, uint32> Client::CountEquippedArmorSetPieces() {
+std::unordered_map<uint32, uint32> Mob::CountEquippedArmorSetPieces(uint32 class_bits) {
 	std::unordered_map<uint32, uint32> equipped_set_counts;
 	// All of the character's classes on multiclass servers, the single class otherwise
-	uint32 player_class_bit = GetClassesBits();
+	uint32 player_class_bit = class_bits ? class_bits : GetClassesBits();
 
 	// Expanded slot check to include main armor, jewelry, and weapon slots
 	const int16 equipment_slots[] = {
@@ -15400,6 +15454,115 @@ std::unordered_map<uint32, uint32> Client::CountEquippedArmorSetPieces() {
 	}
 
 	return equipped_set_counts;
+}
+
+// One set's earned bonus lines, shared by players (CheckArmorSetBonuses) and pets (NPC::CheckPetArmorSetBonuses)
+void Mob::ApplyArmorSetBonusLines(uint32 set_id, uint32 piece_count, uint32 class_bits, StatBonuses *b, std::set<uint16> &wanted_procs)
+{
+	const auto bonus_it = g_armor_set_bonuses_map.find(set_id);
+	if (bonus_it == g_armor_set_bonuses_map.end()) return;
+
+	for (const auto& bonus : bonus_it->second) {
+		if (piece_count >= bonus.min_pieces) {
+			if (bonus.class_mask == 0 || (bonus.class_mask & class_bits)) {
+				if (bonus.affix != EQ::AFFIX_NONE) {
+					DynamicItemsManager::ApplyCharacterAffix(bonus.affix, bonus.stat_value, b, &dynamic_item_bonuses);
+					continue;
+				}
+
+				if (bonus.spell_id) {
+					switch (bonus.spell_type) {
+						case ArmorSetSpellWorn:
+							ApplySpellsBonuses(bonus.spell_id, GetLevel(), b, 0, EQ::item::ItemEffectWorn);
+							break;
+						case ArmorSetSpellMeleeProc:
+							wanted_procs.insert(bonus.spell_id);
+							break;
+						case ArmorSetSpellSympathetic:
+							// Checked by GetSympatheticFocusEffect on each damage or heal cast
+							m_set_bonus_sympathetic.push_back(bonus.spell_id);
+							break;
+						case ArmorSetSpellFocus:
+							// GetFocusEffect only looks at item focus when the focus type is flagged here
+							m_set_bonus_focus.push_back(bonus.spell_id);
+							for (int i = 0; i < EFFECT_COUNT; i++) {
+								const auto focus = IsFocusEffect(bonus.spell_id, i);
+								if (focus) {
+									b->FocusEffects[focus] = static_cast<uint8>(spells[bonus.spell_id].effect_id[i]);
+								}
+							}
+							break;
+					}
+					continue;
+				}
+
+				switch (bonus.stat_id) {
+					// --- BASIC STATS ---
+				case 1: b->HP += bonus.stat_value; break;
+				case 2: b->Mana += bonus.stat_value; break;
+				case 3: b->AC += bonus.stat_value; break;
+				case 4: b->ATK += bonus.stat_value; break;
+				case 5: b->ManaRegen += bonus.stat_value; break;
+				case 6: b->HPRegen += bonus.stat_value; break;
+				case 7: b->haste += bonus.stat_value; break; // Lowercase 'haste'
+				case 8: b->DamageShield += bonus.stat_value; break;
+
+					// --- BASE ATTRIBUTES ---
+				case 20: b->STR += bonus.stat_value; break;
+				case 21: b->STA += bonus.stat_value; break;
+				case 22: b->DEX += bonus.stat_value; break;
+				case 23: b->AGI += bonus.stat_value; break;
+				case 24: b->WIS += bonus.stat_value; break;
+				case 25: b->INT += bonus.stat_value; break;
+				case 26: b->CHA += bonus.stat_value; break;
+
+					// --- HEROIC STATS ---
+				case 30: b->HeroicSTR += bonus.stat_value; break;
+				case 31: b->HeroicSTA += bonus.stat_value; break;
+				case 32: b->HeroicDEX += bonus.stat_value; break;
+				case 33: b->HeroicAGI += bonus.stat_value; break;
+				case 34: b->HeroicWIS += bonus.stat_value; break;
+				case 35: b->HeroicINT += bonus.stat_value; break;
+				case 36: b->HeroicCHA += bonus.stat_value; break;
+
+					// --- RESISTANCES ---
+				case 60: b->MR += bonus.stat_value; break;
+				case 61: b->FR += bonus.stat_value; break;
+				case 62: b->CR += bonus.stat_value; break;
+				case 63: b->PR += bonus.stat_value; break;
+				case 64: b->DR += bonus.stat_value; break;
+
+					// --- SKILL ACCURACY / CAP MODIFIERS ---
+				case 85: b->skillmod[EQ::skills::SkillArchery] += bonus.stat_value; break;
+				case 86: b->skillmod[EQ::skills::SkillBackstab] += bonus.stat_value; break;
+				case 87: b->skillmod[EQ::skills::SkillFlyingKick] += bonus.stat_value; break;
+				case 88: b->skillmod[EQ::skills::SkillFrenzy] += bonus.stat_value; break;
+
+				default:
+					break;
+				}
+			}
+		}
+	}
+}
+
+// Set bonus weapon procs: drop the ones no longer earned, (re)add the earned ones that are missing
+void Mob::SyncSetBonusProcs(const std::set<uint16> &wanted_procs)
+{
+	for (auto it = m_set_bonus_procs.begin(); it != m_set_bonus_procs.end();) {
+		if (!wanted_procs.contains(*it)) {
+			RemoveProcFromWeapon(*it);
+			it = m_set_bonus_procs.erase(it);
+		} else {
+			++it;
+		}
+	}
+	for (const auto proc : wanted_procs) {
+		if (std::none_of(std::begin(SpellProcs), std::end(SpellProcs), [proc](const tProc &p) { return p.spellID == proc; })) {
+			AddProcToWeapon(proc, false, 100);
+		}
+		m_set_bonus_procs.insert(proc);
+	}
 }
 
 void Client::CheckArmorSetBonuses(StatBonuses* itembonuses) {
@@ -15465,105 +15628,10 @@ void Client::CheckArmorSetBonuses(StatBonuses* itembonuses) {
 		}
 
 		// Apply Stat Bonuses
-		for (const auto& bonus : bonus_it->second) {
-			if (piece_count >= bonus.min_pieces) {
-				if (bonus.class_mask == 0 || (bonus.class_mask & player_class_bit)) {
-					if (bonus.affix != EQ::AFFIX_NONE) {
-						DynamicItemsManager::ApplyCharacterAffix(bonus.affix, bonus.stat_value, itembonuses, &dynamic_item_bonuses);
-						continue;
-					}
-
-					if (bonus.spell_id) {
-						switch (bonus.spell_type) {
-							case ArmorSetSpellWorn:
-								ApplySpellsBonuses(bonus.spell_id, GetLevel(), itembonuses, 0, EQ::item::ItemEffectWorn);
-								break;
-							case ArmorSetSpellMeleeProc:
-								wanted_procs.insert(bonus.spell_id);
-								break;
-							case ArmorSetSpellSympathetic:
-								// Checked by GetSympatheticFocusEffect on each damage or heal cast
-								m_set_bonus_sympathetic.push_back(bonus.spell_id);
-								break;
-							case ArmorSetSpellFocus:
-								// GetFocusEffect only looks at item focus when the focus type is flagged here
-								m_set_bonus_focus.push_back(bonus.spell_id);
-								for (int i = 0; i < EFFECT_COUNT; i++) {
-									const auto focus = IsFocusEffect(bonus.spell_id, i);
-									if (focus) {
-										itembonuses->FocusEffects[focus] = static_cast<uint8>(spells[bonus.spell_id].effect_id[i]);
-									}
-								}
-								break;
-						}
-						continue;
-					}
-
-					switch (bonus.stat_id) {
-						// --- BASIC STATS ---
-					case 1: itembonuses->HP += bonus.stat_value; break;
-					case 2: itembonuses->Mana += bonus.stat_value; break;
-					case 3: itembonuses->AC += bonus.stat_value; break;
-					case 4: itembonuses->ATK += bonus.stat_value; break;
-					case 5: itembonuses->ManaRegen += bonus.stat_value; break;
-					case 6: itembonuses->HPRegen += bonus.stat_value; break;
-					case 7: itembonuses->haste += bonus.stat_value; break; // Lowercase 'haste'
-					case 8: itembonuses->DamageShield += bonus.stat_value; break;
-
-						// --- BASE ATTRIBUTES ---
-					case 20: itembonuses->STR += bonus.stat_value; break;
-					case 21: itembonuses->STA += bonus.stat_value; break;
-					case 22: itembonuses->DEX += bonus.stat_value; break;
-					case 23: itembonuses->AGI += bonus.stat_value; break;
-					case 24: itembonuses->WIS += bonus.stat_value; break;
-					case 25: itembonuses->INT += bonus.stat_value; break;
-					case 26: itembonuses->CHA += bonus.stat_value; break;
-
-						// --- HEROIC STATS ---
-					case 30: itembonuses->HeroicSTR += bonus.stat_value; break;
-					case 31: itembonuses->HeroicSTA += bonus.stat_value; break;
-					case 32: itembonuses->HeroicDEX += bonus.stat_value; break;
-					case 33: itembonuses->HeroicAGI += bonus.stat_value; break;
-					case 34: itembonuses->HeroicWIS += bonus.stat_value; break;
-					case 35: itembonuses->HeroicINT += bonus.stat_value; break;
-					case 36: itembonuses->HeroicCHA += bonus.stat_value; break;
-
-						// --- RESISTANCES ---
-					case 60: itembonuses->MR += bonus.stat_value; break;
-					case 61: itembonuses->FR += bonus.stat_value; break;
-					case 62: itembonuses->CR += bonus.stat_value; break;
-					case 63: itembonuses->PR += bonus.stat_value; break;
-					case 64: itembonuses->DR += bonus.stat_value; break;
-
-						// --- SKILL ACCURACY / CAP MODIFIERS ---
-					case 85: itembonuses->skillmod[EQ::skills::SkillArchery] += bonus.stat_value; break;
-					case 86: itembonuses->skillmod[EQ::skills::SkillBackstab] += bonus.stat_value; break;
-					case 87: itembonuses->skillmod[EQ::skills::SkillFlyingKick] += bonus.stat_value; break;
-					case 88: itembonuses->skillmod[EQ::skills::SkillFrenzy] += bonus.stat_value; break;
-
-					default:
-						break;
-					}
-				}
-			}
-		}
+		ApplyArmorSetBonusLines(set_id, piece_count, player_class_bit, itembonuses, wanted_procs);
 	}
 
-	// Weapon procs from set bonuses: drop the ones no longer earned, (re)add the earned ones that are missing
-	for (auto it = m_set_bonus_procs.begin(); it != m_set_bonus_procs.end();) {
-		if (!wanted_procs.contains(*it)) {
-			RemoveProcFromWeapon(*it);
-			it = m_set_bonus_procs.erase(it);
-		} else {
-			++it;
-		}
-	}
-	for (const auto proc : wanted_procs) {
-		if (std::none_of(std::begin(SpellProcs), std::end(SpellProcs), [proc](const tProc &p) { return p.spellID == proc; })) {
-			AddProcToWeapon(proc, false, 100);
-		}
-		m_set_bonus_procs.insert(proc);
-	}
+	SyncSetBonusProcs(wanted_procs);
 
 	// Full tier set lowers the discipline/AA cooldown cap by its gear tier (GetAbilityReuseCap)
 	m_reuse_set_pct = static_cast<int>(nimbus_gear_tier) * RuleI(Custom, AbilityReuseSetPctPerTier);

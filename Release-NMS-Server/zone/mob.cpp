@@ -4843,6 +4843,16 @@ bool Mob::CanThisClassTripleAttack() const
 	}
 }
 
+// Players, and players' main pets (pet bag % rolls and set bonuses; swarm pets have no pet bag)
+bool Mob::UsesDynamicItemBonuses()
+{
+	if (IsClient()) {
+		return true;
+	}
+	Mob *owner = IsNPC() ? GetOwner() : nullptr;
+	return owner && owner->IsClient() && owner->GetPetID() == GetID();
+}
+
 uint32 Mob::GetClassesBits() const
 {
 	if (IsClient()) {
@@ -5470,8 +5480,8 @@ int32 Mob::GetActSpellCasttime(uint16 spell_id, int32 casttime, bool skip_displa
 	}
 
 	// Spell Haste % on dynamic items (capped by Custom:DynSpellHasteCap); counts toward the 50% cap below
-	if (IsClient() && !IsBardSong(spell_id)) {
-		cast_reducer += CastToClient()->dynamic_item_bonuses.SpellHastePct;
+	if (UsesDynamicItemBonuses() && !IsBardSong(spell_id)) {
+		cast_reducer += dynamic_item_bonuses.SpellHastePct;
 	}
 
 	cast_reducer = std::min(cast_reducer, 50);  //Max cast time with focusSpellHaste and level reducer is 50% of cast time.
@@ -6156,7 +6166,7 @@ void Mob::TryTwincast(Mob *caster, Mob *target, uint32 spell_id)
 
 		// Twincast % on dynamic items (capped by Custom:DynTwincastCap): direct damage and direct heals only,
 		// no buffs, DoTs or HoTs
-		if (IsClient() && CastToClient()->dynamic_item_bonuses.TwincastPct > 0 && spells[spell_id].buff_duration == 0) {
+		if (UsesDynamicItemBonuses() && dynamic_item_bonuses.TwincastPct > 0 && spells[spell_id].buff_duration == 0) {
 			bool direct_hp = false;
 			for (int i = 0; i < EFFECT_COUNT; i++) {
 				if ((spells[spell_id].effect_id[i] == SE_CurrentHP || spells[spell_id].effect_id[i] == SE_CurrentHPOnce) &&
@@ -6166,7 +6176,7 @@ void Mob::TryTwincast(Mob *caster, Mob *target, uint32 spell_id)
 				}
 			}
 			if (direct_hp) {
-				focus = std::min(100, focus + CastToClient()->dynamic_item_bonuses.TwincastPct);
+				focus = std::min(100, focus + dynamic_item_bonuses.TwincastPct);
 			}
 		}
 

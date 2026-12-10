@@ -274,16 +274,41 @@ std::vector<RolledAffix> DynamicItemsManager::Roll(const ItemInstance &inst) con
 
 	// The item rolls from the pool as it was when it was bought; a reforged line may be any line, old or new
 	auto rolled = RollDynamicItem(GetSeed(inst), *def, PoolForVersion(*pool, GetPoolVersion(inst)), item->Slots);
-	ApplyDynamicEnchant(rolled, GetEnchant(inst), *def, *pool, item->Slots);
+	const auto enchant = GetEnchant(inst);
+	ApplyDynamicEnchant(rolled, enchant, *def, *pool, item->Slots);
+	ApplyDynamicRerolls(rolled, enchant, *def, *pool, item->Slots);
 	return rolled;
+}
+
+// The optional 5th dyn_ench field: "|code:seed;code:seed", or nothing when no line was rerolled
+static std::string RerollField(const DynamicEnchant &e)
+{
+	std::string out;
+	for (const auto &rr : e.rerolls) {
+		out += fmt::format("{}{}:{}", out.empty() ? "|" : ";", DynamicItemsManager::AffixCode(rr.first), rr.second);
+	}
+	return out;
 }
 
 DynamicEnchant DynamicItemsManager::GetEnchant(const ItemInstance &inst)
 {
 	DynamicEnchant e;
 	const auto parts = Strings::Split(inst.GetCustomData(ItemInstance::DYNAMIC_ENCHANT_KEY), '|');
-	if (parts.size() != 4) {
+	if (parts.size() != 4 && parts.size() != 5) {
 		return e;
+	}
+
+	if (parts.size() == 5) {
+		for (const auto &entry : Strings::Split(parts[4], ';')) {
+			const auto kv = Strings::Split(entry, ':');
+			if (kv.size() == 2 && Strings::IsNumber(kv[1])) {
+				const auto affix = AffixFromCode(kv[0]);
+				const auto seed  = Strings::ToUnsignedBigInt(kv[1]);
+				if (affix != AFFIX_NONE && seed != 0) {
+					e.rerolls.emplace_back(affix, seed);
+				}
+			}
+		}
 	}
 
 	e.from  = AffixFromCode(parts[0]);
@@ -297,8 +322,75 @@ void DynamicItemsManager::SetEnchant(ItemInstance &inst, const DynamicEnchant &e
 {
 	inst.SetCustomData(
 		ItemInstance::DYNAMIC_ENCHANT_KEY,
-		fmt::format("{}|{}|{}|{}", AffixCode(e.from), e.to == AFFIX_NONE ? "" : AffixCode(e.to), e.seed, e.count)
+		fmt::format(
+			"{}|{}|{}|{}{}",
+			AffixCode(e.from),
+			e.to == AFFIX_NONE ? "" : AffixCode(e.to),
+			e.seed,
+			e.count,
+			RerollField(e)
+		)
 	);
+}
+
+void DynamicItemsManager::AddReroll(ItemInstance &inst, eDynamicAffixID affix, uint64 seed)
+{
+	auto e = GetEnchant(inst);
+	e.rerolls.erase(
+		std::remove_if(e.rerolls.begin(), e.rerolls.end(), [&](const auto &rr) { return rr.first == affix; }),
+		e.rerolls.end()
+	);
+	e.rerolls.emplace_back(affix, seed);
+	SetEnchant(inst, e); // rebuilds the item's stats
+}
+
+bool DynamicItemsManager::GetRerollOffer(const ItemInstance &inst, eDynamicAffixID &affix, uint64 &seed)
+{
+	const auto parts = Strings::Split(inst.GetCustomData(REROLL_OFFER_KEY), '|');
+	if (parts.size() != 2 || !Strings::IsNumber(parts[1])) {
+		return false;
+	}
+
+	affix = AffixFromCode(parts[0]);
+	seed  = Strings::ToUnsignedBigInt(parts[1]);
+	return affix != AFFIX_NONE && seed != 0;
+}
+
+void DynamicItemsManager::SetRerollOffer(ItemInstance &inst, eDynamicAffixID affix, uint64 seed)
+{
+	inst.SetCustomData(REROLL_OFFER_KEY, fmt::format("{}|{}", AffixCode(affix), seed));
+}
+
+void DynamicItemsManager::ClearRerollOffer(ItemInstance &inst)
+{
+	inst.DeleteCustomData(REROLL_OFFER_KEY);
+}
+
+RolledAffix DynamicItemsManager::GetRerollPreview(const ItemInstance &inst, eDynamicAffixID affix, uint64 seed) const
+{
+	const auto item = inst.GetUnscaledItem();
+	const auto def  = item ? GetItem(item->ID) : nullptr;
+	const auto pool = def ? GetClassPool(def->class_id) : nullptr;
+	if (!pool) {
+		return {};
+	}
+
+	auto rolled = RollDynamicItem(GetSeed(inst), *def, PoolForVersion(*pool, GetPoolVersion(inst)), item->Slots);
+	auto e      = GetEnchant(inst);
+	ApplyDynamicEnchant(rolled, e, *def, *pool, item->Slots);
+	e.rerolls.erase(
+		std::remove_if(e.rerolls.begin(), e.rerolls.end(), [&](const auto &rr) { return rr.first == affix; }),
+		e.rerolls.end()
+	);
+	e.rerolls.emplace_back(affix, seed);
+	ApplyDynamicRerolls(rolled, e, *def, *pool, item->Slots);
+
+	for (const auto &line : rolled) {
+		if (line.affix == affix) {
+			return line;
+		}
+	}
+	return {};
 }
 
 bool DynamicItemsManager::GetReforgeOffer(const ItemInstance &inst, eDynamicAffixID &from, uint64 &seed)
@@ -536,9 +628,9 @@ void DynamicItemsManager::BuildRaidCore(ItemInstance &inst, const ItemData &base
 	ItemData data = base;
 	data.HP += RiftGrow(power, 400, 0);
 	data.AC += RiftGrow(power, 40, 0);
-	RiftAdd8(data.Shielding, RiftGrow(power, 10, 0));
-	RiftAdd8(data.SpellShield, RiftGrow(power, 10, 0));
-	data.DotShielding += RiftGrow(power, 10, 0);
+	RiftAdd8(data.Shielding, RiftGrow(power, 5, 0));    // shielding halved 2026-12-05 (was 10)
+	RiftAdd8(data.SpellShield, RiftGrow(power, 5, 0));
+	data.DotShielding += RiftGrow(power, 5, 0);
 	RiftAdd8(data.Avoidance, RiftGrow(power, 10, 0));
 	RiftAdd8(data.StunResist, RiftGrow(power, 10, 0));
 	data.DSMitigation += static_cast<uint32>(RiftGrow(power, 10, 0));

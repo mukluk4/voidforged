@@ -33,6 +33,7 @@ portal.SHARED = {
     -- would be lost when the plugin sets the raid HP. Warded is out of raids (2026-11-21): with raid HP x20
     -- its ward (a share of max HP) soaked whole stretches of the fight.
     affix_exclude   = { Summoner = true, Splitter = true, Juggernaut = true, Warded = true },
+    affix_count     = { 2, 2, 3, 3, 4 }, -- by raid tier 1-5 (was 2-6; 2026-12-07 raid review)
 }
 
 -- spellscale is no longer used: plugins/raid_portal.pl scales boss spells with the tier like a
@@ -121,7 +122,7 @@ portal.BOSSES = {
     },
     xerkizh = {
         name = "Xerkizh the Creator", tier = 3, npc_id = 162190, zone = "ssratemple", zone_id = 162, spellscale = 200,
-        spawn = { 256, 252, 264.5, 256 }, entry = { 422, 183, 258.7, 415.7 },
+        spawn = { 256, 252, 264.5, 256 }, entry = { 252.33, 68.83, 248.06, 8 },
     },
     kaasthox = {
         name = "Kaas Thox Xi Aten Ha Ra", tier = 3, npc_id = 158007, zone = "vexthal", zone_id = 158, spellscale = 200,
@@ -204,10 +205,11 @@ portal.BOSSES = {
         name = "Tunat`Muram Cuu Vauax", tier = 5, npc_id = 298055, zone = "tacvi", zone_id = 298, spellscale = 200,
         spawn = { 309, -170.8, 21.3, 118.8 }, entry = { 462, -171, 32, 384 },
     },
-    matriarch = {
-        name = "Ancient Cragbeast Matriarch", tier = 5, npc_id = 297056, zone = "txevu", zone_id = 297, spellscale = 200,
-        spawn = { 627, 0, -364.8, 118 }, entry = { 724, -232, -371.6, 448 },
-    },
+    -- 2026-12-08: Matriarch pulled from the raid rotation (user): she spawns without raid scaling every time
+    -- matriarch = {
+    --     name = "Ancient Cragbeast Matriarch", tier = 5, npc_id = 297056, zone = "txevu", zone_id = 297, spellscale = 200,
+    --     spawn = { 627, 0, -364.8, 118 }, entry = { 747, 0, -373, 387 }, -- entry from a player report 2026-11-29
+    -- },
     votal = {
         name = "Zun`Muram Votal", tier = 5, npc_id = 284080, zone = "ferubi", zone_id = 284, spellscale = 200,
         spawn = { -735.4, -1075.4, 39.5, 0 }, entry = { -883.4, -948.6, 37.6, 160 },
@@ -368,6 +370,20 @@ end
 -- ----------------------------------------------------------------------------
 local affixes = require("champion_affixes")
 
+-- Big strikes: off the spell lists, on a clock instead. A shout at 2:00 into the fight, the first
+-- strike at 3:00, then one every 90 s until the boss dies. A boss script can define raid_strike(e)
+-- to choose its own strike (Quarm picks by head); otherwise the spell here hits the top of the hate list.
+portal.STRIKE = { warn_ms = 120 * 1000, first_ms = 180 * 1000, every_ms = 90 * 1000,
+    shout = "You have lingered too long. My power gathers -- brace yourselves!" }
+portal.STRIKES = {
+    [223168] = 3762, -- Rallos Zek: Vindictive Strike
+    [223078] = 2443, -- Vallon Zek: Blade of Vallon
+    [284080] = 4722, -- Zun`Muram Votal: Touch of the Muramite
+    [217054] = 3055, -- Fennin Ro: Cataclysm of Ro
+    [298055] = 751,  -- Tunat`Muram Cuu Vauax: Ikaav's Venom
+    [223201] = true, -- Quarm: raid_strike in his script
+}
+
 local function is_portal_boss(npc)
     local info = portal.get_instance(eq.get_zone_instance_id())
     return info and info.boss_id == npc:GetNPCTypeID(), info
@@ -386,7 +402,7 @@ function portal.with_affixes()
         if not is_boss then return end
         e.self:SetEntityVariable("raid_delay", tostring(e.self:GetAttackDelay()))
         affixes.try_initialize(e.self, { chance = 100, hp_mult = 1, title = false,
-            exclude = portal.SHARED.affix_exclude, count = affixes.count_for_tier(info.tier * 100), record = true })
+            exclude = portal.SHARED.affix_exclude, count = portal.SHARED.affix_count[info.tier] or affixes.count_for_tier(info.tier * 100), record = true })
     end
 
     env.event_combat = function(e)
@@ -395,6 +411,10 @@ function portal.with_affixes()
             raid_base(e.self) -- the raid damage, before the Enraged affix can raise it
             e.self:SetEntityVariable("raid_enrage_started", "1")
             eq.set_timer("raid_enrage", portal.SHARED.enrage_ms)
+            if portal.STRIKES[e.self:GetNPCTypeID()] then
+                eq.set_timer("raid_strike_warn", portal.STRIKE.warn_ms)
+                eq.set_timer("raid_strike", portal.STRIKE.first_ms)
+            end
         end
     end
 
@@ -405,6 +425,17 @@ function portal.with_affixes()
             eq.stop_timer("raid_enrage")
             e.self:Emote(" ENRAGES! Its power reaches critical levels!")
             e.self:SpellFinished(portal.SHARED.enrage_spell, e.self)
+        elseif e.timer == "raid_strike_warn" then
+            eq.stop_timer("raid_strike_warn")
+            e.self:Shout(portal.STRIKE.shout)
+        elseif e.timer == "raid_strike" then
+            eq.set_timer("raid_strike", portal.STRIKE.every_ms)
+            if env.raid_strike then
+                env.raid_strike(e)
+            else
+                local spell, top = portal.STRIKES[e.self:GetNPCTypeID()], e.self:GetHateTop()
+                if type(spell) == "number" and top.valid then e.self:SpellFinished(spell, top) end
+            end
         elseif own.event_timer then
             own.event_timer(e)
         end
@@ -416,6 +447,8 @@ function portal.with_affixes()
         if e.signal ~= portal.RESET_SIGNAL then return end
         local npc = e.self
         eq.stop_timer("raid_enrage")
+        eq.stop_timer("raid_strike_warn")
+        eq.stop_timer("raid_strike")
         npc:DeleteEntityVariable("raid_enrage_started")
         for _, var in ipairs({ "affix_pulses", "ward_pool", "phased", "split_done" }) do
             npc:DeleteEntityVariable(var)

@@ -205,6 +205,7 @@ int command_init(void)
 		command_add("raidloot", "[All|GroupLeader|RaidLeader|Selected] - Sets your Raid Loot Type if you have permission to do so.", AccountStatus::Player, command_raidloot) ||
 		command_add("randomfeatures", "Temporarily randomizes the Facial Features of your target", AccountStatus::QuestTroupe, command_randomfeatures) ||
 		command_add("reforge", "Reforge one random line of a dynamic item at the Chronal Artificer in The Void. Use with no arguments to list your items.", AccountStatus::Player, command_reforge) ||
+		command_add("reroll", "Spend a Rift Reroll Token at the Warden of the Line in The Void to reroll one stat line of a dynamic item. Use with no arguments to list your items.", AccountStatus::Player, command_reroll) ||
 		command_add("refreshgroup", "Refreshes Group for you or your player target.", AccountStatus::Player, command_refreshgroup) ||
 		command_add("reload", "Reloads different types of server data globally, use no argument for help menu.", AccountStatus::GMMgmt, command_reload) ||
 		command_add("rq", "Reloads quests (alias of #reload quests).", AccountStatus::GMMgmt, command_reload) ||

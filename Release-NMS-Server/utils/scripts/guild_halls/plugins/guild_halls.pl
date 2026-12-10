@@ -134,6 +134,9 @@ sub GuildInfamyAward {
 	my ($char_ids, $per_member, $source, $first_key, $label) = @_;
 	return if !$char_ids || !@$char_ids || $per_member <= 0;
 
+	# paused 2026-12-08: no Infamy at all (GMs included) while guild halls are switched off
+	return if !plugin::GuildHallsEnabled();
+
 	my $dbh = plugin::GuildHallsDB() or return;
 	my $enabled = plugin::GuildHallsEnabled();
 

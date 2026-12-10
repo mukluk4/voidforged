@@ -41,6 +41,30 @@
 #endif
 
 #include "nms_vault.h"
+#include "../common/data_bucket.h"
+#include "../common/strings.h"
+
+// Custom:RiftSpellHitCapPct - an NPC's direct-damage spell on a player in a Greater Rift is capped at
+// a percent of the player's max HP BEFORE the partial resist, so a resist cuts the capped hit further.
+// dmg is negative (damage) and already has the partial and the caster's scaling applied.
+static int64 RiftSpellHitCap(Mob *caster, Mob *target, int64 dmg, float partial)
+{
+	const int pct = RuleI(Custom, RiftSpellHitCapPct);
+	if (pct <= 0 || dmg >= 0 || !caster || !target || !target->IsClient() || !caster->IsNPC() || caster->GetOwnerID()) {
+		return dmg;
+	}
+	if (!zone || zone->GetInstanceID() == 0) {
+		return dmg;
+	}
+	// Greater Rifts, and the Hold the Line arena (anguish instance version 60)
+	const bool htl = zone->GetInstanceVersion() == 60 && Strings::EqualFold(zone->GetShortName(), "anguish");
+	const auto tier = htl ? std::string("1") : DataBucket::GetData(fmt::format("gr_tier_{}", zone->GetInstanceID()));
+	if (!Strings::IsNumber(tier)) {
+		return dmg;
+	}
+	const int64 limit = static_cast<int64>(target->GetMaxHP() * pct / 100 * partial / 100.0f);
+	return (limit > 0 && -dmg > limit) ? -limit : dmg;
+}
 
 
 extern Zone* zone;
@@ -290,6 +314,7 @@ bool Mob::SpellEffect(Mob* caster, uint16 spell_id, float partial, int level_ove
 						}
 						else {
 							dmg = caster->GetActSpellDamage(spell_id, dmg, this);
+							dmg = RiftSpellHitCap(caster, this, dmg, partial);
 						}
 						caster->ResourceTap(-dmg, spell_id);
 					}
@@ -379,6 +404,7 @@ bool Mob::SpellEffect(Mob* caster, uint16 spell_id, float partial, int level_ove
 							}
 							else {
 								dmg = caster->GetActSpellDamage(spell_id, dmg, this);
+								dmg = RiftSpellHitCap(caster, this, dmg, partial);
 							}
 							caster->ResourceTap(-dmg, spell_id);
 						}
@@ -7025,8 +7051,8 @@ uint16 Mob::GetSympatheticFocusEffect(focusType type, uint16 spell_id, bool is_b
 	}
 
 	// Armor set bonus spell-cast procs: checked like an item focus with no proc rate of its own
-	if (IsClient()) {
-		for (const auto set_focus : CastToClient()->GetSetBonusSympatheticSpells()) {
+	if (UsesDynamicItemBonuses()) {
+		for (const auto set_focus : GetSetBonusSympatheticSpells()) {
 			if (SympatheticProcList.size() > MAX_SYMPATHETIC_PROCS) {
 				break;
 			}
@@ -7638,6 +7664,14 @@ int64 NPC::GetFocusEffect(focusType type, uint16 spell_id, Mob* caster, bool fro
 
 		if(UsedItem && rand_effectiveness && focus_max_real != 0)
 			realTotal = CalcFocusEffect(type, UsedFocusID, spell_id);
+	}
+
+	// Players' main pets: set focus spells from the pet bag compete best-wins with item focus
+	for (const auto set_focus : m_set_bonus_focus) {
+		const int64 set_total = CalcFocusEffect(type, set_focus, spell_id);
+		if ((set_total > 0 && realTotal >= 0 && set_total > realTotal) || (set_total < 0 && set_total < realTotal)) {
+			realTotal = set_total;
+		}
 	}
 
 	if ((RuleB(Spells, NPC_UseFocusFromSpells) || IsTargetedFocusEffect(type)) && spellbonuses.FocusEffects[type]){

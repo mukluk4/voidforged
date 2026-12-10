@@ -11,6 +11,8 @@
 local rift = require("rift_core")
 local affixes = require("champion_affixes")
 local DEF = require("rift_config").defender
+local nemesis = require("nemesis")
+local NEMESIS_TYPE = require("nemesis_config").npc_type
 
 -- Every spawn takes a random look from the creatures native to this zone (plus the client's global
 -- models). The client only draws models loaded for the current zone; anything else shows as the
@@ -95,9 +97,33 @@ local function defender_shield(npc)
     end
 end
 
+-- Evoker nukes (2026-12-07): its spell list (700060, a rift-only copy of the Default Wizard
+-- List) has no nukes; it casts one of these at its top hate target every 12 seconds instead.
+local EVOKER_NUKES = { 3332, 3333, 1636, 2884, 3331, 3335, 3191, 3339 }
+local EVOKER_NUKE_MS = 12000
+
 function event_spawn(e)
     local npc = e.self
     if not rift.in_rift() then return end
+
+    -- The Nemesis body (nemesis_config npc_type): spawned by nemesis.spawn, or restored by the zone's saved state
+    if npc:GetNPCTypeID() == NEMESIS_TYPE then
+        local ok, id = pcall(nemesis.body_id, npc)
+        if ok and id then
+            ApplyRandomAppearance(npc)
+            local done, err = pcall(nemesis.init, npc, id)
+            if not done then
+                pcall(eq.debug, "[Nemesis] init failed: " .. tostring(err))
+                eq.set_timer("rift_depop", 100)
+            end
+        else
+            eq.set_timer("rift_depop", 100)
+        end
+        return
+    end
+
+    -- A mob restored by the zone's saved state mid-escape lost its timer: it's an ordinary mob again
+    npc:DeleteEntityVariable("nemesis_escaping")
 
     -- Respawns after the Guardian is up remove themselves
     if rift.spawn_blocked() then
@@ -121,6 +147,10 @@ function event_spawn(e)
         affixes.try_initialize(npc)
     end
 
+    if npc:GetNPCTypeID() == rift.NPC.CASTER then
+        eq.set_timer("evoker_nuke", math.random(3000, EVOKER_NUKE_MS))
+    end
+
     if npc:GetNPCTypeID() == rift.NPC.DEFENDER then
         eq.set_timer("defender_heal", DEF.heal_ms)
         eq.set_timer("defender_shield", math.floor(DEF.shield_ms / 4))
@@ -142,6 +172,18 @@ function event_timer(e)
     if e.timer == "rift_depop" then
         eq.stop_timer(e.timer)
         e.self:Depop(false)
+        return
+    elseif e.timer == "evoker_nuke" then
+        eq.set_timer("evoker_nuke", EVOKER_NUKE_MS)
+        local top = e.self:IsEngaged() and e.self:GetHateTop()
+        if top and top.valid and not e.self:IsCasting() then
+            e.self:CastSpell(EVOKER_NUKES[math.random(#EVOKER_NUKES)], top:GetID())
+        end
+        return
+    elseif e.timer == "nemesis_escape" then
+        -- A new Nemesis leaves; its spawn point refills as usual
+        eq.stop_timer(e.timer)
+        e.self:Depop(true)
         return
     elseif e.timer == "defender_heal" then
         defender_heal(e.self)
@@ -168,8 +210,21 @@ function event_damage_given(e)
     affixes.on_damage_given(e)
 end
 
+-- SunnyD quest parts: 0.1% per rift mob kill, one of the four at random (added to the corpse)
+local SUNNYD_PARTS = { 810100, 810101, 810102, 810103 }
+local SUNNYD_CHANCE = 1000   -- 1 in 1000
+
 function event_death(e)
     affixes.on_death(e.self)
+    if rift.in_rift() and not affixes.is_summoned(e.self) and math.random(SUNNYD_CHANCE) == 1 then
+        e.self:AddItem(SUNNYD_PARTS[math.random(#SUNNYD_PARTS)], 1)
+    end
+end
+
+-- A rift mob killed a player: maybe a Nemesis is born, or a Nemesis grows (nemesis.lua)
+function event_slay(e)
+    local ok, err = pcall(nemesis.on_slay, e.self, e.other)
+    if not ok then pcall(eq.debug, "[Nemesis] slay failed: " .. tostring(err)) end
 end
 
 function event_death_complete(e)
@@ -178,6 +233,12 @@ function event_death_complete(e)
 
     -- A champion's summoned adds and Splitter copies give no progress, so they can't be farmed
     if affixes.is_summoned(npc) then return end
+
+    -- A Nemesis pays its bounty (and counts as an elite for progress, below)
+    if nemesis.is_nemesis(npc) then
+        local ok, err = pcall(nemesis.on_death, npc)
+        if not ok then pcall(eq.debug, "[Nemesis] death failed: " .. tostring(err)) end
+    end
 
     local amount = rift.PROGRESS.TRASH
     if npc:GetNPCTypeID() == rift.NPC.ELITE or affixes.get(npc) then
@@ -196,7 +257,9 @@ function ApplyRandomAppearance(npc)
     -- cap everything: regulars at 3/4 of the cap, Executioners at 9/10, leaving the top for the Guardian
     local cap  = APPEARANCES.size_cap[eq.get_zone_short_name()]
     local size = entry.size
-    if npc:GetNPCTypeID() == rift.NPC.ELITE then
+    if npc:GetNPCTypeID() == NEMESIS_TYPE then
+        size = math.min(math.floor(size * 1.5 + 0.5), cap and math.floor(cap * 0.95) or 18)
+    elseif npc:GetNPCTypeID() == rift.NPC.ELITE then
         size = math.min(math.floor(size * 1.33 + 0.5), cap and math.floor(cap * 0.9) or 16)
     elseif cap then
         size = math.min(size, math.floor(cap * 0.75))

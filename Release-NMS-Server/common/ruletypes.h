@@ -1311,6 +1311,9 @@ RULE_INT(Custom,    DynTwincastCap,						75, "Cap on the Twincast % total from d
 RULE_BOOL(Custom,   RezWeaknessEnabled,						true, "Rez to full HP, mana and endurance; Resurrection Sickness drops its stat losses and instead cuts melee damage, spell damage and healing done by RezWeaknessPct for RezWeaknessSeconds.")
 RULE_INT(Custom,    RezWeaknessPct,							35, "Percent less melee damage, spell damage and healing done while Resurrection Sickness is on a player (RezWeaknessEnabled).")
 RULE_INT(Custom,    RezWeaknessSeconds,						60, "Length of Resurrection Sickness in seconds when RezWeaknessEnabled (rounded up to 6 second ticks).")
+// Rift spell hit cap: an NPC spell can't hit a player in a Greater Rift for more than this % of max HP.
+// Applied before resists, so a partial resist cuts the capped hit further (spell shielding and runes still apply after).
+RULE_INT(Custom,    RiftSpellHitCapPct,						25, "A rift NPC's direct-damage spell is capped at this percent of the player's max HP before partial resists. 0 = off.")
 RULE_BOOL(Custom,   RootFadesOnCasterDeath,					true, "When an NPC dies, any detrimental root it cast on a player or a player's pet in the zone fades.")
 // Shadow Curse (SK AA, Wake the Dead spell): raised corpses all share one look instead of copying the corpse
 RULE_INT(Custom,    ShadowCurseSpellID,						36900, "Wake the Dead spell whose pets use the ShadowCurseRace look. 0 = off.")

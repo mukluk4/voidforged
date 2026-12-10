@@ -18,6 +18,7 @@ local cfg = require("rift_config")
 
 local SPECIAL_CASTING_RESIST_DIFFICULTY = 43 -- SpecialAbility::CastingResistDifficulty
 local SPECIAL_COUNTER_AVOID_DAMAGE      = 44 -- SpecialAbility::CounterAvoidDamage (param 0: all avoidance)
+local SPECIAL_FLEEING_IMMUNITY          = 21 -- SpecialAbility::FleeingImmunity
 
 -- base + per_tier * tier, never past max (the penetration settings in rift_config.lua)
 local function by_tier(c, tier)
@@ -90,9 +91,10 @@ end
 local function save_state()
     local pylons = {}
     for threshold in pairs(state.pylons_done) do pylons[#pylons + 1] = tostring(threshold) end
-    local value = string.format("progress=%d;step=%d;pylons=%s;boss=%s;over=%d;portal=%s",
+    local value = string.format("progress=%d;step=%d;pylons=%s;boss=%s;over=%d;portal=%s;nem=%d;nemat=%d;nems=%d;nemloc=%s",
         math.floor(state.progress), state.last_step, table.concat(pylons, ","), loc_string(state.boss_loc),
-        state.is_over and 1 or 0, loc_string(state.portal_loc))
+        state.is_over and 1 or 0, loc_string(state.portal_loc),
+        state.nem_id, state.nem_at, state.nem_state, loc_string(state.nem_loc)) .. string.format(";nemk=%d", state.nem_kills)
     local expires = state.start_time + rift.TIME_LIMIT + rift.INSTANCE_GRACE - os.time()
     if expires > 0 then
         eq.set_data(rift.key_state(state.instance_id), value, tostring(expires))
@@ -114,6 +116,12 @@ local function load_state(instance_id)
         allow_spawn   = false,
         pylons_done   = {},
         warnings_done = {},
+        -- Nemesis visit (nemesis.lua): id, the progress % it arrives at, 0 none / 1 waiting / 2 here / 3 gone
+        nem_id        = 0,
+        nem_at        = 0,
+        nem_state     = 0,
+        nem_loc       = nil,
+        nem_kills     = 0,         -- kills here that counted for its growth (capped per rift)
     }
 
     -- After a zone crash or restart, pick up where the rift left off
@@ -126,6 +134,12 @@ local function load_state(instance_id)
     state.boss_spawned = state.boss_loc ~= nil
     state.is_over      = saved.over == "1"
     state.portal_loc   = parse_loc(saved.portal)
+    state.nem_id       = tonumber(saved.nem) or 0
+    state.nem_at       = tonumber(saved.nemat) or 0
+    state.nem_state    = tonumber(saved.nems) or 0
+    state.nem_loc      = parse_loc(saved.nemloc)
+    state.nem_kills    = tonumber(saved.nemk) or 0
+
 
     -- Time warnings already past stay quiet
     local remaining = state.start_time + rift.TIME_LIMIT - os.time()
@@ -158,6 +172,20 @@ local function first_client()
 end
 
 -- Message every player in this instance (one zone process == one instance)
+-- One line per rift event to /data/logs/rift.log in the server container (for tuning: tiers, Guardian
+-- health and fight times, clears and fails). Never lets a logging problem break the rift.
+function rift.log(event, extra)
+    pcall(function()
+        local players = 0
+        each_client(function() players = players + 1 end)
+        local f = io.open("/data/logs/rift.log", "a")
+        if not f then return end
+        f:write(string.format("%s UTC %s %s inst %d tier %s players %d %s\n", os.date("!%Y-%m-%d %H:%M:%S"), event,
+            eq.get_zone_short_name(), eq.get_zone_instance_id(), tostring(rift.get_tier()), players, extra or ""))
+        f:close()
+    end)
+end
+
 function rift.announce(color, msg)
     each_client(function(client) client:Message(color, msg) end)
 end
@@ -167,8 +195,19 @@ function rift.get_deepest(char_id)
     return tonumber(eq.get_data(rift.key_deepest(char_id))) or 0
 end
 
+-- Hold the Line chest items (quests/global/items/8100xx.lua set these data buckets):
+--   htl_skip_<char id>      Rift Skip Ticket armed: the next rift can open SKIP_TIERS past the normal reach,
+--                            and clearing it moves the deepest straight there (used up on that clear)
+--   htl_fortune_<char id>   Potion of Chronal Fortune: rift clear shards and platinum +FORTUNE_PCT% (1 h)
+--   htl_momentum_<char id>  Potion of Chronal Momentum: rift kills give +MOMENTUM_PCT% progress (1 h)
+rift.SKIP_TIERS, rift.FORTUNE_PCT, rift.MOMENTUM_PCT = 25, 50, 50
+function rift.key_skip(char_id) return "htl_skip_" .. char_id end
+function rift.skip_armed(char_id) return (eq.get_data(rift.key_skip(char_id)) or "") ~= "" end
+
 function rift.max_tier(char_id)
-    return math.min(rift.get_deepest(char_id) + 1, rift.MAX_TIER)
+    local reach = rift.get_deepest(char_id) + 1
+    if rift.skip_armed(char_id) then reach = reach + rift.SKIP_TIERS end
+    return math.min(reach, rift.MAX_TIER)
 end
 
 function rift.is_allowed_tier(char_id, tier)
@@ -206,6 +245,12 @@ local function record_clear(client, tier)
     local deepest = rift.get_deepest(char_id)
     local banked  = load_banked(char_id)
 
+    -- A Rift Skip Ticket makes a clear up to SKIP_TIERS past the normal reach count as the next step
+    if tier > deepest + 1 and tier <= deepest + 1 + rift.SKIP_TIERS and rift.skip_armed(char_id) then
+        eq.delete_data(rift.key_skip(char_id))
+        client:Message(15, string.format("Your Rift Skip Ticket carries you from Tier %d to Tier %d.", deepest, tier))
+        deepest = tier - 1
+    end
     if tier > deepest + 1 then
         if not banked[tier] then
             banked[tier] = true
@@ -239,7 +284,7 @@ local function record_clear(client, tier)
     -- Milestones go to the whole server, once per character: the highest one crossed by this step
     local every = cfg.announce_every or 0
     if every > 0 and math.floor(new / every) > math.floor(deepest / every) then
-        eq.world_wide_message(15, string.format("%s has completed Chronal Rift %d", client:GetCleanName(), math.floor(new / every) * every))
+        eq.world_wide_message(335, string.format("%s has completed Chronal Rift %d", client:GetCleanName(), math.floor(new / every) * every))
     end
 end
 
@@ -280,13 +325,16 @@ function rift.apply_tier_scaling(npc, tier, is_boss)
     npc:ModifyNPCStat("heroic_strikethrough", tostring(by_tier(cfg.heroic_strikethrough, tier or 1)))
     npc:SetSpecialAbility(SPECIAL_COUNTER_AVOID_DAMAGE, 1)
     npc:SetSpecialAbilityParam(SPECIAL_COUNTER_AVOID_DAMAGE, 0, by_tier(cfg.counter_avoid, tier or 1))
+    -- 2026-12-07: fleeing mobs walk through the Evantil maze walls (navmesh/LOS miss them), so no fleeing there
+    if eq.get_zone_short_name() == "eviltree" then
+        npc:SetSpecialAbility(SPECIAL_FLEEING_IMMUNITY, 1)
+    end
 
-    local steps = (tier or 1) - 1
-    if steps <= 0 then return end
+    local steps = math.max((tier or 1) - 1, 0) -- tier 1: factors are 1.0, but the melee range still evens out
 
-    local hp_step, dmg_step = 0.15, 0.08
+    local hp_step, dmg_step = 0.15, 0.12   -- 2026-12-05: 0.08 -> 0.04 -> 0.08 -> 0.12 (option B, with the melee range limit)
     if is_boss then
-        hp_step, dmg_step = 0.25, 0.10
+        hp_step, dmg_step = 0.25, 0.15
     end
 
     local hp_factor  = 1.0 + hp_step * steps
@@ -294,8 +342,16 @@ function rift.apply_tier_scaling(npc, tier, is_boss)
     local def_factor = 1.0 + 0.03 * steps
 
     npc:ModifyNPCStat("max_hp",  tostring(math.floor(npc:GetMaxHP() * hp_factor)))
-    npc:ModifyNPCStat("min_hit", tostring(math.floor(npc:GetMinDMG() * dmg_factor)))
-    npc:ModifyNPCStat("max_hit", tostring(math.floor(npc:GetMaxDMG() * dmg_factor)))
+    -- Even out melee (2026-12-05): zone mobs often hit for 10%-100% of their max, which scaled up
+    -- into rare one-shots. Keep the average hit, but hold the max to at most 3x the min.
+    local min_hit = npc:GetMinDMG() * dmg_factor
+    local max_hit = npc:GetMaxDMG() * dmg_factor
+    if max_hit > 3 * min_hit then
+        local avg = (min_hit + max_hit) / 2
+        min_hit, max_hit = avg / 2, avg * 1.5
+    end
+    npc:ModifyNPCStat("min_hit", tostring(math.floor(min_hit)))
+    npc:ModifyNPCStat("max_hit", tostring(math.floor(max_hit)))
     -- Spell damage (nukes, DoTs, champion and Guardian AoEs) scales like melee damage
     npc:ModifyNPCStat("spellscale", tostring(math.floor(100 * dmg_factor)))
     npc:ModifyNPCStat("ac",      tostring(math.floor(npc:GetAC() * def_factor)))
@@ -329,6 +385,15 @@ function rift.start()
 
     state.is_active = true
 
+    -- Nemesis: a fresh rift may host one; a resumed rift brings back one that was already here.
+    -- Guarded: a Nemesis error must never stop the rift itself from running.
+    local ok, err = pcall(rift.nemesis_on_start)
+    if not ok then
+        state.nem_state = 3
+        save_state()
+        pcall(eq.debug, "[Nemesis] start failed: " .. tostring(err))
+    end
+
     -- Resumed after a zone restart with the Guardian already called: bring it back if it didn't return
     if state.boss_spawned then
         local b = state.boss_loc
@@ -346,6 +411,7 @@ function rift.start()
         return true
     end
 
+    rift.log("start")
     rift.announce(15, string.format("Greater Rift Tier %d initiated! The Chronal Fabric will hold for %d minute(s).",
         state.tier, math.ceil(remaining / 60)))
     return true
@@ -378,8 +444,30 @@ function rift.add_progress(amount, x, y, z, h)
     ensure_state()
     if not state.is_active or state.boss_spawned then return end
 
+    -- Potion of Chronal Momentum: any player here with it active speeds the whole rift up
+    local momentum = false
+    each_client(function(c)
+        if (eq.get_data("htl_momentum_" .. c:CharacterID()) or "") ~= "" then momentum = true end
+    end)
+    if momentum then amount = math.floor(amount * (100 + rift.MOMENTUM_PCT) / 100) end
     state.progress = math.min(rift.TARGET_PROGRESS, state.progress + amount)
     local percent = math.floor(state.progress * 100 / rift.TARGET_PROGRESS)
+
+    -- A Nemesis waiting for this rift arrives where this mob died (guarded like the start hook)
+    if state.nem_state == 1 and percent >= state.nem_at then
+        local ok, arrived = pcall(function()
+            local nemesis = require("nemesis")
+            return nemesis.still_ours(state.nem_id, state.instance_id) and nemesis.spawn(state.nem_id, x, y, z, h) ~= nil
+        end)
+        if ok and arrived then
+            state.nem_state = 2
+            state.nem_loc = { x, y, z, h }
+        else
+            state.nem_state = 3
+            if not ok then pcall(eq.debug, "[Nemesis] arrival failed: " .. tostring(arrived)) end
+        end
+        save_state()
+    end
 
     for _, threshold in ipairs(PYLON_THRESHOLDS) do
         if percent >= threshold and not state.pylons_done[threshold] then
@@ -412,6 +500,54 @@ function rift.spawn_guardian(x, y, z, h)
     rift.queue_clear()
 
     eq.spawn2(rift.NPC.GUARDIAN, 0, 0, x, y, z, h)
+end
+
+-- ----------------------------------------------------------------------------
+-- Nemesis (nemesis.lua; required here only inside functions, since it requires this module)
+-- ----------------------------------------------------------------------------
+function rift.nemesis_on_start()
+    local nemesis = require("nemesis")
+    if state.nem_state == 0 and state.progress == 0 and not state.boss_spawned then
+        -- Fresh rift: maybe claim one. The lock lasts as long as the instance can.
+        local lock_until = state.start_time + rift.TIME_LIMIT + rift.INSTANCE_GRACE
+        local id, at = nemesis.claim_for_rift(state.instance_id, lock_until, state.tier)
+        if id then
+            state.nem_id, state.nem_at, state.nem_state = id, at, 1
+        else
+            state.nem_state = 3
+        end
+        save_state()
+    elseif state.nem_state == 2 and state.nem_loc
+        and not eq.get_entity_list():IsMobSpawnedByNpcTypeID(require("nemesis_config").npc_type) then
+        -- Zone restarted while it was here. After a crash it is spawned again here. After a clean shutdown the
+        -- zone restores it itself (and refuses this spawn), so a nil result just means "wait for that".
+        if nemesis.still_ours(state.nem_id, state.instance_id) then
+            local l = state.nem_loc
+            nemesis.spawn(state.nem_id, l[1], l[2], l[3], l[4])
+        else
+            state.nem_state = 3
+            save_state()
+        end
+    end
+end
+
+-- Kills here that counted for the visiting Nemesis's growth
+function rift.nemesis_rift_kills()
+    ensure_state()
+    return state.nem_kills
+end
+
+function rift.nemesis_count_kill()
+    ensure_state()
+    state.nem_kills = state.nem_kills + 1
+    save_state()
+end
+
+-- The Nemesis here died
+function rift.nemesis_gone()
+    ensure_state()
+    state.nem_state = 3
+    save_state()
 end
 
 -- Leftover trash and pylons, removed a batch at a time once the Guardian is up (rift.clear_step)
@@ -460,6 +596,7 @@ function rift.complete(x, y, z, h)
     eq.set_data("gr_cleared_" .. eq.get_zone_instance_id(), tostring(state.tier), "3600")
 
     local clear_time = os.time() - state.start_time
+    rift.log("clear", string.format("time %d", clear_time))
     rift.announce(15, string.format("GREATER RIFT CLEARED! The Chrono-Anchor re-stitches the Fabric. Time: %02d:%02d (Tier %d)",
         math.floor(clear_time / 60), clear_time % 60, state.tier))
 
@@ -497,6 +634,7 @@ end
 function rift.fail()
     state.is_active = false
     state.is_over = true
+    rift.log("fail", string.format("progress %d%% guardian %s", rift.percent(), state.boss_spawned and "up" or "no"))
     rift.announce(13, string.format("The Rift's energy dissipates... You failed to complete the Rift in time. (Reached %d%%)", rift.percent()))
 
     -- Portal so nobody is stuck waiting for the instance to expire
@@ -565,12 +703,19 @@ function rift.grant_rewards(client, tier, clear_time)
         amount = amount + extra
         client:Message(15, string.format("Chronal Fortune adds %d%% (%d) to your shards.", fortune, extra))
     end
+    local fortune_potion = (eq.get_data("htl_fortune_" .. client:CharacterID()) or "") ~= ""
+    if fortune_potion then
+        local extra = math.floor(amount * rift.FORTUNE_PCT / 100)
+        amount = amount + extra
+        client:Message(15, string.format("Your Potion of Chronal Fortune adds %d%% (%d) to your shards.", rift.FORTUNE_PCT, extra))
+    end
     client:AddAlternateCurrencyValue(r.CURRENCY_ID, amount)
     client:Message(15, string.format("You receive %d %s. (Total: %d)",
         amount, r.CURRENCY_NAME, client:GetAlternateCurrencyValue(r.CURRENCY_ID)))
 
     -- Platinum: running rifts leaves no time for farming coin
     local platinum = r.PLATINUM_PER_TIER * tier * rift.reward_mult()
+    if fortune_potion then platinum = math.floor(platinum * (100 + rift.FORTUNE_PCT) / 100) end
     if rift.reward_mult() > 1 then
         client:Message(15, string.format("Event rift: rewards x%d!", rift.reward_mult()))
     end

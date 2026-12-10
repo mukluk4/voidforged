@@ -1565,6 +1565,7 @@ void Client::OPMemorizeSpell(const EQApplicationPacket* app)
 
 				if (item && item->Scroll.Effect == static_cast<int32>(m->spell_id)) {
 					ScribeSpell(m->spell_id, m->slot);
+					SetScribeSkipSpell(static_cast<uint16>(m->spell_id), false); // scribed again on purpose
 					DeleteItemInInventory(EQ::invslot::slotCursor, 1, true);
 				} else {
 					Message(Chat::Red, "Scribing spell: Item Instance exists but item does not or spell ids do not match.");

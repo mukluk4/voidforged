@@ -111,6 +111,9 @@ SIZE_CAP = {
 # Models that stand too tall for a capped zone at any size (Treant): left out of those zones' pools
 CAP_SKIP_RACES = [244]
 # Models left out of one zone's pool even though they fit (Treant looks wrong in the lava zones)
+# Models drawn far bigger than their size suggests: never larger than this (2026-12-01, #bugs: Hollow Tree and
+# Large Mammoth enormous in indoor zones)
+RACE_MAX_SIZE = {244: 5, 528: 5}
 ZONE_SKIP_RACES = {
     'soldunga': [244],
     'soldungb': [244],
@@ -118,7 +121,8 @@ ZONE_SKIP_RACES = {
 
 PLAYER_RACES = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 128, 130, 330, 522}
 # 2250: siege/object race (catapults, fort walls, Frostcrypt's ice blocks); RoF2 has no creature model, draws a Doug
-SKIP_RACES = {0, 127, 240, 2250}     # none / invisible man / untargetable / object
+# 528: mammoth; Hailstone rejects mth.eqg (bad bone weight) and draws a Doug
+SKIP_RACES = {0, 127, 240, 528, 2250}  # none / invisible man / untargetable / mammoth / object
 SKIP_BODYTYPES = {11, 66, 67}        # no target, invisible
 
 # Objects and water creatures look wrong walking around a dungeon
@@ -265,7 +269,7 @@ global_entries = [e for e in (pick(g_looks, g_names, r, BOSS_RACES) for r in sor
 
 def lua_entry(e):
     return (f'{{ race = {e["race"]}, gender = {e["gender"]}, texture = {e["texture"]}, '
-            f'helmtexture = {e["helmtexture"]}, size = {e["size"]}, bodytype = {e["bodytype"]}, '
+            f'helmtexture = {e["helmtexture"]}, size = {min(e["size"], RACE_MAX_SIZE.get(e["race"], 99))}, bodytype = {e["bodytype"]}, '
             f'name = {json.dumps(e["name"])}' + (', exact_name = true' if e.get('exact_name') else '') + ' }')
 
 

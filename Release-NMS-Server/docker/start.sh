@@ -12,7 +12,7 @@ cp /runtime/patch_*.conf /runtime/opcodes.conf . 2>/dev/null || true
 
 cat > eqemu_config.json <<EOF
 {"server":{
-  "zones":{"defaultstatus":"0","ports":{"low":"7001","high":"7030"}},
+  "zones":{"defaultstatus":"0","ports":{"low":"7001","high":"7035"}},
   "database":{"host":"db","port":"3306","db":"${DB_NAME}","username":"root","password":"${DB_ROOT_PASSWORD}"},
   "qsdatabase":{"host":"db","port":"3306","db":"${DB_NAME}","username":"root","password":"${DB_ROOT_PASSWORD}"},
   "world":{

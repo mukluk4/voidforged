@@ -2622,6 +2622,12 @@ bool Lua_Client::HasItemEquippedByID(uint32 item_id) {
 	return self->GetInv().HasItemEquippedByID(item_id);
 }
 
+// NMS: Hold the Line Tribute Token (quests/global/items/810014.lua)
+void Lua_Client::AddTributePoints(int32 points) {
+	Lua_Safe_Call_Void();
+	self->AddTributePoints(points);
+}
+
 void Lua_Client::AddPlatinum(uint32 platinum) {
 	Lua_Safe_Call_Void();
 	self->AddPlatinum(platinum);
@@ -3791,6 +3797,7 @@ luabind::scope lua_register_client() {
 	.def("AddMoneyToPP", (void(Lua_Client::*)(uint32,uint32,uint32,uint32))&Lua_Client::AddMoneyToPP)
 	.def("AddMoneyToPP", (void(Lua_Client::*)(uint32,uint32,uint32,uint32,bool))&Lua_Client::AddMoneyToPP)
 	.def("AddPlatinum", (void(Lua_Client::*)(uint32))&Lua_Client::AddPlatinum)
+	.def("AddTributePoints", &Lua_Client::AddTributePoints)
 	.def("AddPlatinum", (void(Lua_Client::*)(uint32,bool))&Lua_Client::AddPlatinum)
 	.def("AddPVPPoints", (void(Lua_Client::*)(uint32))&Lua_Client::AddPVPPoints)
 	.def("AddRadiantCrystals", (void(Lua_Client::*)(uint32))&Lua_Client::AddRadiantCrystals)

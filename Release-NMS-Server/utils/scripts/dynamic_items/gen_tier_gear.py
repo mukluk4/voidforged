@@ -158,9 +158,15 @@ for t in tiers:
             iid = tier_item_id(t['tier'], p['block'], cid)
             name = name_of(t['prefix'], f"{theme} {p['name']}")
             over = {'id': str(iid), 'Name': quote(name), 'lore': quote(name)}
-            dark = cs['dark_icons'].get(str(cs['looks'][str(cid)]['material']))
+            mat = str(cs['looks'][str(cid)]['material'])
+            dark = cs['dark_icons'].get(mat)
             if dark and t['tier'] in cs['dark_icon_tiers']:
                 over['icon'] = str(dark[str(p['block'])])
+            else:  # shared texture icon, so a tier 1 class override doesn't carry up
+                over['icon'] = str(cs['icons'][mat][str(p['block'])])
+            ci = tg.get('class_icons', {}).get(str(cid), {}).get(str(t['tier']), {}).get(str(p['block']))
+            if ci:
+                over['icon'] = str(ci)
             sql.append(copy_row('items', item_cols, src, over))
             dynamic_rows.append((iid, cid, t['tier'], round(p['stat_multiplier'] * t['mult'], 4), 'Class set piece'))
             set_item_rows.append((iid, set_id))
@@ -183,6 +189,9 @@ for t in tiers:
                 over[c] = f'(SELECT `{c}` FROM (SELECT * FROM items WHERE id = {p["look_item"]}) look)'
             for c, val in p.get('fields', {}).items():  # fixed item fields, e.g. haste on belts
                 over[c] = str(val)
+            ci = tg.get('class_icons', {}).get(str(cid), {}).get(str(t['tier']), {}).get(str(p['block']))
+            if ci:
+                over['icon'] = str(ci)
             sql.append(copy_row('items', item_cols, tg['nonvis_look_shell'], over))
             dynamic_rows.append((iid, cid, t['tier'], round(p['stat_multiplier'] * t['mult'], 4), 'Non-visible set piece'))
             set_item_rows.append((iid, set_id))

@@ -1,0 +1,22 @@
+--- a/quests/global/global_player.pl
++++ b/quests/global/global_player.pl
+@@ -800,9 +800,11 @@
+ }
+ 
+ # NMS: Plane of Time access (account-wide Maelin flag) unlocks The Void
+-# A Greater Rift instance (the rift sets gr_tier_<instance id> when it opens; see rift_core.lua is_rift)
++# A Greater Rift instance (the rift sets gr_tier_<instance id> when it opens; see rift_core.lua is_rift),
++# a raid portal instance, or a Last Stand (the Warden sets ls_run_<instance id>; see laststand_core.lua)
+ sub InGreaterRift {
+-	return ($instanceid > 0 && (quest::get_data("gr_tier_$instanceid") ne '' || quest::get_data("raid_instance_$instanceid") ne ''));
++	return ($instanceid > 0 && (quest::get_data("gr_tier_$instanceid") ne '' || quest::get_data("raid_instance_$instanceid") ne ''
++		|| quest::get_data("ls_run_$instanceid") ne ''));
+ }
+ 
+ sub HasVoidAccess {
+@@ EVENT_DAMAGE_TAKEN (rift spell hit cap, added 2026-12-05) @@
+ 	my $src = $entity_list->GetMobID($entity_id);
+ 	return 0 unless $src && $src->IsNPC() && !$src->GetOwnerID();
+-	return 0 if quest::get_data("gr_tier_$instanceid") eq '';
++	return 0 if quest::get_data("gr_tier_$instanceid") eq '' && quest::get_data("ls_run_$instanceid") eq '';
+ 	return $cap;

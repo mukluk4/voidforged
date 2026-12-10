@@ -785,7 +785,7 @@ M.zones["vfyule"] = {
     { race = 75, gender = 2, texture = 2, helmtexture = 0, size = 7, bodytype = 24, name = "Ice Elemental" },
 }
 M.bosses["vfyule"] = {
-    { race = 10, gender = 0, texture = 3, helmtexture = 0, size = 12, bodytype = 1, name = "Clugg", exact_name = true },
+    { race = 10, gender = 0, texture = 3, helmtexture = 0, size = 12, bodytype = 1, name = "Clugg", exact_name = true, tint = 0x5C0303 },
 }
 M.theme_only["vfyule"] = true
 
@@ -812,9 +812,10 @@ M.global = {
     { race = 153, gender = 2, texture = 0, helmtexture = 0, size = 3, bodytype = 1, name = "Jester Of Bristlebane" },
     { race = 161, gender = 2, texture = 0, helmtexture = 0, size = 6, bodytype = 3, name = "Undying Iksar" },
     { race = 163, gender = 2, texture = 0, helmtexture = 0, size = 12, bodytype = 21, name = "Racnar" },
+    { race = 210, gender = 2, texture = 3, helmtexture = 0, size = 8, bodytype = 24, name = "Steam Elemental" },
     { race = 215, gender = 2, texture = 5, helmtexture = 1, size = 6, bodytype = 1, name = "Umbrous Toiler" },
     { race = 241, gender = 2, texture = 0, helmtexture = 0, size = 9, bodytype = 2, name = "Trueborn Cryptrobber" },
-    { race = 244, gender = 2, texture = 1, helmtexture = 0, size = 12, bodytype = 25, name = "Hollow Tree" },
+    { race = 244, gender = 2, texture = 1, helmtexture = 0, size = 5, bodytype = 25, name = "Hollow Tree" },
     { race = 248, gender = 2, texture = 0, helmtexture = 0, size = 12, bodytype = 1, name = "Clockwork Golem" },
     { race = 250, gender = 2, texture = 0, helmtexture = 0, size = 6, bodytype = 3, name = "Vexed Banshee" },
     { race = 258, gender = 2, texture = 1, helmtexture = 0, size = 12, bodytype = 25, name = "Aged Earth Emissary" },
@@ -859,7 +860,6 @@ M.global = {
     { race = 482, gender = 2, texture = 4, helmtexture = 4, size = 6, bodytype = 21, name = "Naeya Scavenger" },
     { race = 493, gender = 2, texture = 0, helmtexture = 0, size = 8, bodytype = 21, name = "Enraptured Pegasus" },
     { race = 525, gender = 2, texture = 0, helmtexture = 0, size = 12, bodytype = 21, name = "Young Griffon" },
-    { race = 528, gender = 2, texture = 1, helmtexture = 1, size = 12, bodytype = 21, name = "Large Mammoth" },
     { race = 587, gender = 1, texture = 1, helmtexture = 1, size = 7, bodytype = 3, name = "Shadow Priest" },
     { race = 678, gender = 0, texture = 4, helmtexture = 4, size = 6, bodytype = 1, name = "Dead Sentinel" },
 }

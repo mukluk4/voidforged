@@ -6314,6 +6314,10 @@ void Client::Handle_OP_DeleteSpell(const EQApplicationPacket *app)
 		return;
 
 	if (m_pp.spell_book[dss->spell_slot] != SPELLBOOK_UNKNOWN) {
+		// Player chose to drop it: auto-scribe must not put it back (Client::GetScribeSkipSpells)
+		if (IsValidSpell(m_pp.spell_book[dss->spell_slot])) {
+			SetScribeSkipSpell(static_cast<uint16>(m_pp.spell_book[dss->spell_slot]), true);
+		}
 		m_pp.spell_book[dss->spell_slot] = SPELLBOOK_UNKNOWN;
 		database.DeleteCharacterSpell(CharacterID(), dss->spell_slot);
 		dss->success = 1;

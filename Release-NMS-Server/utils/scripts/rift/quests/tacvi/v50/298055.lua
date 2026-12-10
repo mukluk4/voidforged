@@ -191,8 +191,8 @@ function event_timer(e)
     elseif t == "Spell_PXK_WOR" then
         e.self:CastedSpellFinished(4728, e.self:GetHateTop()) -- Wave of Rage
     elseif t == "Spell_PKK_DV" or t == "Spell_PRT_DV" then
-        e.self:CastedSpellFinished(889, e.self:GetHateTop()) -- Delusional Visions
-        eq.set_timer(t, (t == "Spell_PKK_DV" and 30 or math.random(30, 60)) * 1000)
+        -- 2026-12-08: Delusional Visions pulled from the raid portal fight (user): 100k+ tank one-shot
+        eq.stop_timer(t)
     elseif t == "Spell_PKK_SC" then
         e.self:CastedSpellFinished(852, e.self:GetHateTop()) -- Soul Consumption
         eq.set_timer(t, math.random(35, 45) * 1000)
@@ -212,7 +212,7 @@ function event_timer(e)
     elseif t == "Spells_Tunat_Final1" then
         e.self:CastedSpellFinished(eq.ChooseRandom(4727, 4729, 852), e.self:GetHateRandom())
     elseif t == "Spells_Tunat_Final2" then
-        e.self:CastedSpellFinished(eq.ChooseRandom(751, 4739, 4728), e.self:GetHateRandom())
+        e.self:CastedSpellFinished(eq.ChooseRandom(4739, 4728), e.self:GetHateRandom()) -- Ikaav's Venom (751) is on the raid strike clock
     end
 end
 

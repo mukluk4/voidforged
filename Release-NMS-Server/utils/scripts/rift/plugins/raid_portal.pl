@@ -13,6 +13,11 @@ my %RAID_PARTNERS = (
 	223078 => [223077],  # Vallon Zek: Tallon Zek
 );
 
+# Prism reward multiplier per portal boss (2026-11-30: Vallon + Tallon is two bosses, about 2x a normal T5 fight).
+my %RAID_PRISM_MULT = (
+	223078 => 3,  # Vallon Zek
+);
+
 sub RaidPortalInfo {
 	my $instance_id = shift;
 	return () if !$instance_id;
@@ -31,11 +36,28 @@ sub RaidPortalInt {
 	return sprintf("%d", shift) + 0;
 }
 
+# Diagnostic log (2026-11-30, Txevu matriarch spawned unscaled and paid nothing): one line per boss spawn and
+# death in a raid instance, to /data/logs/raid_portal.log in the server container.
+sub RaidPortalLog {
+	my $line = shift;
+	if (open(my $fh, '>>', '/data/logs/raid_portal.log')) {
+		my @t = gmtime();
+		printf $fh "[%04d-%02d-%02d %02d:%02d:%02d UTC] %s\n", $t[5] + 1900, $t[4] + 1, $t[3], $t[2], $t[1], $t[0], $line;
+		close($fh);
+	}
+}
+
 sub RaidPortalSpawn {
 	my $npc = shift;
 	return if plugin::val('$instanceversion') != $RAID_VERSION;
 
-	my ($tier, $size, $boss_id, $spellscale) = plugin::RaidPortalInfo(plugin::val('$instanceid'));
+	my $inst = plugin::val('$instanceid');
+	my ($tier, $size, $boss_id, $spellscale) = plugin::RaidPortalInfo($inst);
+	if ($npc->IsRaidTarget() || ($boss_id && $npc->GetNPCTypeID() == $boss_id)) {
+		plugin::RaidPortalLog("spawn " . plugin::val('$zonesn') . " inst $inst npc " . $npc->GetNPCTypeID() . " ("
+			. $npc->GetCleanName() . ") record '" . (quest::get_data("raid_instance_$inst") || '') . "'"
+			. ($tier ? "" : " -> NO RECORD, not scaled"));
+	}
 	return if !$tier;
 
 	my $npc_id = $npc->GetNPCTypeID();
@@ -54,16 +76,21 @@ sub RaidPortalSpawn {
 
 	# HP x20 and AC x2 over the Guardian curve (2026-11-21: a 6-member T1 boss died in 10 seconds)
 	my $hp  = int(34500 * (1 + 0.25 * $steps) * $size * 20);
-	my $min = int(92 * $dmg_factor * $size_dmg);
-	my $max = int(320 * $dmg_factor * $size_dmg);
+	# Boss melee +25% (2026-11-30 raid feedback: T4 bosses barely hit a tank in T4 gear)
+	my $min = int(92 * $dmg_factor * $size_dmg * 1.25);
+	my $max = int(320 * $dmg_factor * $size_dmg * 1.25);
 	my $ac  = int(344 * (1 + 0.03 * $steps) * 2);
 	$spellscale = int(100 * $dmg_factor);
 
-	# Adds and helpers are set against the boss
+	# Adds and helpers are set against the boss: 2% of its HP, 75% of its melee (was 50% until 2026-11-30).
+	# Adds a fight script spawns mid-fight (no spawn point) get half that HP, 1%; partner bosses
+	# (Tallon Zek) keep 2%.
 	if ($npc_id != $boss_id) {
-		$hp  = int($hp * 0.02);
-		$min = int($min * 0.5);
-		$max = int($max * 0.5);
+		my $partner = grep { $_ == $npc_id } @{ $RAID_PARTNERS{$boss_id} || [] };
+		my $scripted = !$npc->GetSpawnPointID() && !$partner;
+		$hp  = int($hp * ($scripted ? 0.01 : 0.02));
+		$min = int($min * 0.75);
+		$max = int($max * 0.75);
 	}
 
 	$npc->ClearItemList();
@@ -82,12 +109,12 @@ sub RaidPortalSpawn {
 	$npc->ModifyNPCStat("cr", "" . ($npc->GetCR() + $resist_add));
 	$npc->ModifyNPCStat("pr", "" . ($npc->GetPR() + $resist_add));
 	$npc->ModifyNPCStat("dr", "" . ($npc->GetDR() + $resist_add));
-	$npc->ModifyNPCStat("heroic_strikethrough", "" . plugin::RaidPortalByTier(0, 0.05, 25, $solo_tier));
+	$npc->ModifyNPCStat("heroic_strikethrough", "" . plugin::RaidPortalByTier(0, 0.125, 62, $solo_tier));  # 2026-12-05: was 0.10/50, matches rifts
 
 	$npc->SetSpecialAbility(43, 1);  # Casting Resist Difficulty
-	$npc->SetSpecialAbilityParam(43, 0, 0 - plugin::RaidPortalByTier(400, 2.8, 1200, $solo_tier));
+	$npc->SetSpecialAbilityParam(43, 0, 0 - plugin::RaidPortalByTier(500, 5, 3000, $solo_tier));  # 2026-12-05: was 400/2.8/1200, matches rifts
 	$npc->SetSpecialAbility(44, 1);  # Counter Avoid Damage
-	$npc->SetSpecialAbilityParam(44, 0, plugin::RaidPortalByTier(0, 0.1, 20, $solo_tier));
+	$npc->SetSpecialAbilityParam(44, 0, plugin::RaidPortalByTier(0, 0.125, 62, $solo_tier));  # 2026-12-05: was 0.1/50
 
 	# Every NPC in a raid instance: no charm, fear or blind (blind needs the zone build of 2026-11-20)
 	$npc->SetSpecialAbility(14, 1);  # Charm Immunity
@@ -112,6 +139,11 @@ sub RaidPortalDeath {
 
 	my $instance_id = plugin::RaidPortalInt(plugin::val('$instanceid'));
 	my ($tier, $size, $boss_id, $spellscale) = plugin::RaidPortalInfo($instance_id);
+	if ($npc->IsRaidTarget() || ($boss_id && $npc->GetNPCTypeID() == $boss_id)) {
+		plugin::RaidPortalLog("death " . plugin::val('$zonesn') . " inst $instance_id npc " . $npc->GetNPCTypeID() . " ("
+			. $npc->GetCleanName() . ") record '" . (quest::get_data("raid_instance_$instance_id") || '') . "' hp "
+			. $npc->GetMaxHP() . " paid '" . (quest::get_data("raid_paid_$instance_id") || '') . "'");
+	}
 	return if !$tier;
 
 	# The portal boss or one of its partners; pay only once none of the others is still up
@@ -131,10 +163,11 @@ sub RaidPortalDeath {
 
 	# The whole server hears about it, in yellow. The number is the raid tier's solo tier (tier x 100).
 	my $players = scalar(@char_ids);
-	quest::worldwidemessage(15, $npc->GetCleanName() . " Rift (" . ($tier * 100) . ") has been defeated by $players "
+	quest::worldwidemessage(335, $npc->GetCleanName() . " Rift (" . ($tier * 100) . ") has been defeated by $players "
 		. ($players == 1 ? "player" : "players"));
 
 	my $amount      = 1 << $tier;
+	$amount *= $RAID_PRISM_MULT{$boss_id} || 1;   # longer fights pay more Prisms (raid score unchanged)
 	foreach my $char_id (@char_ids) {
 		quest::delete_data("raid_active_$char_id");
 
@@ -144,13 +177,14 @@ sub RaidPortalDeath {
 			$member->Message(15, "You receive $amount Chronal Prisms. Hail the portal to return to The Void.");
 			plugin::RaidPortalRecordClear($member, $tier);
 			plugin::RaidPortalAddScore($member, $tier);
-		} else {
+		} elsif (quest::get_data("inst_entered_${instance_id}_$char_id") ne '') {   # entered at least once (no camping)
 			my $pending = quest::get_data("raid_fragments_pending_$char_id") || 0;
 			quest::set_data("raid_fragments_pending_$char_id", "" . ($pending + $amount));
 			my $cleared = quest::get_data("raid_cleared_pending_$char_id") || 0;
 			quest::set_data("raid_cleared_pending_$char_id", "$tier") if $tier > $cleared;
 			my $score = quest::get_data("raid_score_pending_$char_id") || 0;
 			quest::set_data("raid_score_pending_$char_id", "" . ($score + $tier));
+			quest::crosszonesignalclientbycharid($char_id + 0, 4242);   # online elsewhere: claim now (global_player.pl)
 		}
 	}
 
@@ -294,7 +328,7 @@ sub RiftRecordClear {
 	my $next = $new + 1 > $max_tier ? $max_tier : $new + 1;
 	$client->Message(15, "Your deepest Fracture is now Tier $new. Tier $next is open to you.");
 	if ($announce_every > 0 && int($new / $announce_every) > int($deepest / $announce_every)) {
-		quest::worldwidemessage(15, $client->GetCleanName() . " has completed Chronal Rift "
+		quest::worldwidemessage(335, $client->GetCleanName() . " has completed Chronal Rift "
 			. (int($new / $announce_every) * $announce_every));
 	}
 }

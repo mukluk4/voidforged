@@ -48,10 +48,8 @@ end
 function event_combat(e)
     if e.joined then
         eq.set_timer("adds", 2000)
-        eq.set_timer("ae", math.random(1000, 3000))
     else
         eq.stop_timer("adds")
-        eq.stop_timer("ae")
     end
 end
 
@@ -59,11 +57,13 @@ function event_timer(e)
     if e.timer == "adds" then
         eq.set_timer("adds", 50 * 1000)
         spawn_vortexes(e)
-    elseif e.timer == "ae" then
-        eq.set_timer("ae", 25 * 1000)
-        local spells = AE_SPELLS[phase(e)]
-        e.self:CastSpell(spells[math.random(#spells)], e.self:GetID())
     end
+end
+
+-- His head's AE, on the raid strike clock (raid_portal.lua: 3:00, then every 90 s)
+function raid_strike(e)
+    local spells = AE_SPELLS[phase(e)]
+    e.self:CastSpell(spells[math.random(#spells)], e.self:GetID())
 end
 
 function event_hp(e)
@@ -73,9 +73,8 @@ function event_hp(e)
     e.self:SetEntityVariable("quarm_phase", tostring(head[1]))
     e.self:Emote(head[4])
     e.self:SendIllusionPacket({ race = 304, gender = 2, texture = 0, helmtexture = head[3] })
-    -- Each head strips his buffs and restarts the AE timer
+    -- Each head strips his buffs
     e.self:BuffFadeAll()
-    eq.set_timer("ae", 6000)
     if head[2] then eq.set_next_hp_event(head[2]) end
 end
 

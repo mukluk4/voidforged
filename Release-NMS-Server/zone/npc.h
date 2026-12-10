@@ -220,6 +220,7 @@ public:
 		uint32 augment_five = 0,
 		uint32 augment_six = 0
 	);
+	void CheckPetArmorSetBonuses(StatBonuses *b); // pet bag tier sets, gated by the owner's classes
 	void AddPetBagItem(const EQ::ItemInstance *src);
 	void AddLootTable();
 	void AddLootTable(uint32 loottable_id, bool is_global = false);

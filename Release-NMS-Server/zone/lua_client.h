@@ -164,6 +164,7 @@ public:
 	void AddMoneyToPP(uint32 copper, uint32 silver, uint32 gold, uint32 platinum);
 	void AddMoneyToPP(uint32 copper, uint32 silver, uint32 gold, uint32 platinum, bool update_client);
 	void AddPlatinum(uint32 platinum);
+	void AddTributePoints(int32 points); // NMS: Hold the Line Tribute Token
 	void AddPlatinum(uint32 platinum, bool update_client);
 	bool TakeMoneyFromPP(uint64 copper);
 	bool TakeMoneyFromPP(uint64 copper, bool update_client);

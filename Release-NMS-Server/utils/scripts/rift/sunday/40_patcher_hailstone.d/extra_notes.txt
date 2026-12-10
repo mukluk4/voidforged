@@ -1,0 +1,10 @@
+ - Greater Rifts reworked: enemy damage is steadier, with fewer sudden one-shots, and it climbs faster at higher tiers
+ - Rift enemies' spells now land more reliably against high resists, but no single spell can take most of your health at once
+ - Raid bosses' spells and attacks now cut through high resists and defenses more often
+ - Shielding, Spell Shielding and DoT Shielding are now capped at 50%
+ - Shielding stats on rift gear have been reduced
+ - Veteran's Wrath now boosts archery and throwing at every rank
+ - Clugg's Winterhold rewards raised for the holiday season
+ - Rift level-ups, item discoveries and boss kills now show in System Messages
+ - The Void's tier vendors have been rearranged
+ - Shields in the Proc Locker now lend their full rolled stats
