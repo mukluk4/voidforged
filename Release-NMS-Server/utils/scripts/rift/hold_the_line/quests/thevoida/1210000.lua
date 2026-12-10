@@ -9,6 +9,13 @@ local cfg = ls.cfg
 
 local function link(text) return "[" .. eq.say_link(text, true, text) .. "]" end
 
+-- GM-only switch (data bucket htl_mode): anything but "on" means only GMs (status >= GM_STATUS) can use the
+-- Warden, and only GMs are taken into a stand. GMs say "htl open", "htl gm" or "htl status" to the Warden.
+local GM_STATUS = 100
+local function is_gm(client) return client:Admin() >= GM_STATUS end
+local function is_open() return eq.get_data("htl_mode") == "on" end
+local function may_use(client) return is_open() or is_gm(client) end
+
 local function active_instance(client)
     return tonumber(eq.get_data(ls.key_active(client:CharacterID())))
 end
@@ -33,6 +40,7 @@ local function party_of(npc, client)
         if not (m and m.valid) or seen[m:CharacterID()] then return end
         seen[m:CharacterID()] = true
         if m:CalculateDistance(npc) > cfg.party_range then return end
+        if not may_use(m) then skipped[#skipped + 1] = m:GetCleanName(); return end
         if active_instance(m) then skipped[#skipped + 1] = m:GetCleanName(); return end
         party[#party + 1] = m
     end
@@ -134,6 +142,21 @@ end
 function event_say(e)
     local npc, client, msg = e.self, e.other, e.message
 
+    if is_gm(client) and msg:findi("^htl ") then
+        if msg:findi("^htl open") then
+            eq.set_data("htl_mode", "on")
+        elseif msg:findi("^htl gm") then
+            eq.set_data("htl_mode", "gm")
+        end
+        client:Message(15, "Hold the Line is " .. (is_open() and "OPEN to everyone" or "GM ONLY")
+            .. ". Say htl open, htl gm or htl status.")
+        return
+    end
+    if not may_use(client) then
+        if msg:findi("hail") then npc:Say("The line is not yet drawn. Return another day.") end
+        return
+    end
+
     if msg:findi("hail") then
         npc:Say(string.format("%s. Mata Muram's palace stands empty, but its halls remember the war. "
             .. "Step into the courtyard and they come, wave after wave, until no one is left standing.", client:GetCleanName()))
@@ -222,6 +245,7 @@ end
 function event_trade(e)
     local item_lib = require("items")
     local id, n = e.other:CharacterID(), 0
+    if not may_use(e.other) then item_lib.return_items(e.self, e.other, e.trade); return end
     while item_lib.check_turn_in(e.trade, { item1 = LOCKOUT_TOKEN }) do n = n + 1 end
     if n > 0 then
         eq.set_data(key_credit(id), tostring((tonumber(eq.get_data(key_credit(id))) or 0) + n))

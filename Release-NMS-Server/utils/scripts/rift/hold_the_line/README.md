@@ -102,3 +102,9 @@ After that, tuning is config only: edit `laststand_config.lua`, then `#reload qu
   `python spells/gen_htl_spells.py <reference client>/spells_us.txt`.
 - Lua: `lua_modules/htl_call.lua` and `quests/global/items/810020.lua, 810025.lua, 810026.lua` go with the rest.
 - C++ (box build): `#reroll` (zone/gm_commands/reroll.cpp) and Client:AddTributePoints for the Lua.
+
+## GM-only switch (2026-12-10)
+- Data bucket `htl_mode`: anything but `on` (including unset, the default after install) = GM ONLY. Only accounts
+  with status >= 100 can use the Warden or be taken into a stand; everyone else hears "The line is not yet drawn".
+- GMs say to the Warden: `htl status`, `htl open` (everyone), `htl gm` (back to GM only).
+- So the SQL + Lua can be installed live for testing; open it only after a client patch carries spells 44850-44863.
