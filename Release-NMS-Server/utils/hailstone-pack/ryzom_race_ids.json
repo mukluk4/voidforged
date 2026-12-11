@@ -1,0 +1,610 @@
+{
+ "fy_mo_frahar": {
+  "display": 7,
+  "race": 10006
+ },
+ "fy_mo_frahar_boss": {
+  "display": 8,
+  "race": 10007
+ },
+ "fy_mo_swarmplant": {
+  "display": 239,
+  "race": 10238
+ },
+ "fy_mo_swarmplant_boss": {
+  "display": 240,
+  "race": 10239
+ },
+ "go_mo_c03": {
+  "display": 9,
+  "race": 10008
+ },
+ "go_mo_c04": {
+  "display": 10,
+  "race": 10009
+ },
+ "go_mo_c05": {
+  "display": 11,
+  "race": 10010
+ },
+ "go_mo_chorani": {
+  "display": 12,
+  "race": 10011
+ },
+ "go_mo_clapclap": {
+  "display": 13,
+  "race": 10012
+ },
+ "go_mo_cococlaw": {
+  "display": 14,
+  "race": 10013
+ },
+ "go_mo_cute": {
+  "display": 15,
+  "race": 10014
+ },
+ "go_mo_diranak": {
+  "display": 16,
+  "race": 10015
+ },
+ "go_mo_estrasson": {
+  "display": 17,
+  "race": 10016
+ },
+ "go_mo_filin": {
+  "display": 18,
+  "race": 10017
+ },
+ "go_mo_frahar": {
+  "display": 19,
+  "race": 10018
+ },
+ "go_mo_gibbai": {
+  "display": 20,
+  "race": 10019
+ },
+ "go_mo_h03": {
+  "display": 21,
+  "race": 10020
+ },
+ "go_mo_h04": {
+  "display": 22,
+  "race": 10021
+ },
+ "go_mo_h06": {
+  "display": 258,
+  "race": 10257
+ },
+ "go_mo_hachtaha": {
+  "display": 23,
+  "race": 10022
+ },
+ "go_mo_jungler": {
+  "display": 24,
+  "race": 10023
+ },
+ "go_mo_kakty": {
+  "display": 25,
+  "race": 10024
+ },
+ "go_mo_kazoar": {
+  "display": 241,
+  "race": 10240
+ },
+ "go_mo_kitifly": {
+  "display": 26,
+  "race": 10025
+ },
+ "go_mo_kitihank": {
+  "display": 27,
+  "race": 10026
+ },
+ "go_mo_kitikil": {
+  "display": 28,
+  "race": 10027
+ },
+ "go_mo_kitimandib": {
+  "display": 29,
+  "race": 10028
+ },
+ "go_mo_kitinagan": {
+  "display": 30,
+  "race": 10029
+ },
+ "go_mo_kitinarak": {
+  "display": 31,
+  "race": 10030
+ },
+ "go_mo_kitinega": {
+  "display": 32,
+  "race": 10031
+ },
+ "go_mo_kitinocto": {
+  "display": 33,
+  "race": 10032
+ },
+ "go_mo_regus": {
+  "display": 34,
+  "race": 10033
+ },
+ "go_mo_ryzerb": {
+  "display": 35,
+  "race": 10034
+ },
+ "go_mo_ryzoholo": {
+  "display": 36,
+  "race": 10035
+ },
+ "go_mo_ryzoholok": {
+  "display": 37,
+  "race": 10036
+ },
+ "go_mo_vampignon": {
+  "display": 38,
+  "race": 10037
+ },
+ "go_mo_varinx": {
+  "display": 39,
+  "race": 10038
+ },
+ "go_mo_yber": {
+  "display": 242,
+  "race": 10241
+ },
+ "ju_mo_endrobouchea": {
+  "display": 40,
+  "race": 10039
+ },
+ "ju_mo_endrobouchea_boss": {
+  "display": 41,
+  "race": 10040
+ },
+ "ju_mo_sapenslaver": {
+  "display": 243,
+  "race": 10242
+ },
+ "ju_mo_sapenslaver_boss": {
+  "display": 244,
+  "race": 10243
+ },
+ "pr_mo_phytopsy": {
+  "display": 245,
+  "race": 10244
+ },
+ "pr_mo_phytopsy_boss": {
+  "display": 246,
+  "race": 10245
+ },
+ "tr_mo_arma": {
+  "display": 42,
+  "race": 10041
+ },
+ "tr_mo_arma_boss": {
+  "display": 43,
+  "race": 10042
+ },
+ "tr_mo_balduse": {
+  "display": 44,
+  "race": 10043
+ },
+ "tr_mo_balduse_boss": {
+  "display": 45,
+  "race": 10044
+ },
+ "tr_mo_bul": {
+  "display": 46,
+  "race": 10045
+ },
+ "tr_mo_bul_boss": {
+  "display": 47,
+  "race": 10046
+ },
+ "tr_mo_c01": {
+  "display": 247,
+  "race": 10246
+ },
+ "tr_mo_c01_boss": {
+  "display": 248,
+  "race": 10247
+ },
+ "tr_mo_c02": {
+  "display": 48,
+  "race": 10047
+ },
+ "tr_mo_c02_boss": {
+  "display": 49,
+  "race": 10048
+ },
+ "tr_mo_c03": {
+  "display": 50,
+  "race": 10049
+ },
+ "tr_mo_c03_boss": {
+  "display": 51,
+  "race": 10050
+ },
+ "tr_mo_c04": {
+  "display": 52,
+  "race": 10051
+ },
+ "tr_mo_c04_boss": {
+  "display": 53,
+  "race": 10052
+ },
+ "tr_mo_c05": {
+  "display": 54,
+  "race": 10053
+ },
+ "tr_mo_c05_boss": {
+  "display": 55,
+  "race": 10054
+ },
+ "tr_mo_c06": {
+  "display": 56,
+  "race": 10055
+ },
+ "tr_mo_c06_boss": {
+  "display": 57,
+  "race": 10056
+ },
+ "tr_mo_c07": {
+  "display": 58,
+  "race": 10057
+ },
+ "tr_mo_c07_boss": {
+  "display": 59,
+  "race": 10058
+ },
+ "tr_mo_capryni": {
+  "display": 60,
+  "race": 10059
+ },
+ "tr_mo_capryni_boss": {
+  "display": 61,
+  "race": 10060
+ },
+ "tr_mo_chorani": {
+  "display": 62,
+  "race": 10061
+ },
+ "tr_mo_chorani_boss": {
+  "display": 63,
+  "race": 10062
+ },
+ "tr_mo_clapclap": {
+  "display": 64,
+  "race": 10063
+ },
+ "tr_mo_clapclap_boss": {
+  "display": 65,
+  "race": 10064
+ },
+ "tr_mo_cococlaw": {
+  "display": 66,
+  "race": 10065
+ },
+ "tr_mo_cococlaw_boss": {
+  "display": 67,
+  "race": 10066
+ },
+ "tr_mo_cute": {
+  "display": 68,
+  "race": 10067
+ },
+ "tr_mo_cute_boss": {
+  "display": 69,
+  "race": 10068
+ },
+ "tr_mo_dag": {
+  "display": 70,
+  "race": 10069
+ },
+ "tr_mo_diranak": {
+  "display": 71,
+  "race": 10070
+ },
+ "tr_mo_diranak_boss": {
+  "display": 72,
+  "race": 10071
+ },
+ "tr_mo_estrasson": {
+  "display": 73,
+  "race": 10072
+ },
+ "tr_mo_estrasson_boss": {
+  "display": 74,
+  "race": 10073
+ },
+ "tr_mo_filin": {
+  "display": 75,
+  "race": 10074
+ },
+ "tr_mo_filin_boss": {
+  "display": 76,
+  "race": 10075
+ },
+ "tr_mo_h01": {
+  "display": 77,
+  "race": 10076
+ },
+ "tr_mo_h01_boss": {
+  "display": 78,
+  "race": 10077
+ },
+ "tr_mo_h02": {
+  "display": 79,
+  "race": 10078
+ },
+ "tr_mo_h02_boss": {
+  "display": 80,
+  "race": 10079
+ },
+ "tr_mo_h03": {
+  "display": 81,
+  "race": 10080
+ },
+ "tr_mo_h04": {
+  "display": 82,
+  "race": 10081
+ },
+ "tr_mo_h04_boss": {
+  "display": 83,
+  "race": 10082
+ },
+ "tr_mo_h05": {
+  "display": 84,
+  "race": 10083
+ },
+ "tr_mo_h05_boss": {
+  "display": 85,
+  "race": 10084
+ },
+ "tr_mo_h06": {
+  "display": 86,
+  "race": 10085
+ },
+ "tr_mo_h06_boss": {
+  "display": 87,
+  "race": 10086
+ },
+ "tr_mo_h07": {
+  "display": 88,
+  "race": 10087
+ },
+ "tr_mo_h07_boss": {
+  "display": 89,
+  "race": 10088
+ },
+ "tr_mo_h08": {
+  "display": 90,
+  "race": 10089
+ },
+ "tr_mo_h08_boss": {
+  "display": 91,
+  "race": 10090
+ },
+ "tr_mo_h09": {
+  "display": 92,
+  "race": 10091
+ },
+ "tr_mo_h09_boss": {
+  "display": 93,
+  "race": 10092
+ },
+ "tr_mo_h10": {
+  "display": 94,
+  "race": 10093
+ },
+ "tr_mo_h10_boss": {
+  "display": 95,
+  "race": 10094
+ },
+ "tr_mo_h11": {
+  "display": 96,
+  "race": 10095
+ },
+ "tr_mo_h11_boss": {
+  "display": 97,
+  "race": 10096
+ },
+ "tr_mo_h12": {
+  "display": 98,
+  "race": 10097
+ },
+ "tr_mo_h12_boss": {
+  "display": 99,
+  "race": 10098
+ },
+ "tr_mo_hachtaha": {
+  "display": 200,
+  "race": 10099
+ },
+ "tr_mo_hachtaha_boss": {
+  "display": 201,
+  "race": 10200
+ },
+ "tr_mo_jungler": {
+  "display": 202,
+  "race": 10201
+ },
+ "tr_mo_jungler_boss": {
+  "display": 203,
+  "race": 10202
+ },
+ "tr_mo_kakty": {
+  "display": 204,
+  "race": 10203
+ },
+ "tr_mo_kakty_boss": {
+  "display": 205,
+  "race": 10204
+ },
+ "tr_mo_kami_fighter": {
+  "display": 206,
+  "race": 10205
+ },
+ "tr_mo_kami_guide_2": {
+  "display": 249,
+  "race": 10248
+ },
+ "tr_mo_kami_preacher_2": {
+  "display": 250,
+  "race": 10249
+ },
+ "tr_mo_kamiforet": {
+  "display": 251,
+  "race": 10250
+ },
+ "tr_mo_kamiguard": {
+  "display": 252,
+  "race": 10251
+ },
+ "tr_mo_kazoar": {
+  "display": 253,
+  "race": 10252
+ },
+ "tr_mo_kazoar_boss": {
+  "display": 254,
+  "race": 10253
+ },
+ "tr_mo_kitifly": {
+  "display": 207,
+  "race": 10206
+ },
+ "tr_mo_kitifly_boss": {
+  "display": 208,
+  "race": 10207
+ },
+ "tr_mo_kitihank": {
+  "display": 209,
+  "race": 10208
+ },
+ "tr_mo_kitihank_boss": {
+  "display": 210,
+  "race": 10209
+ },
+ "tr_mo_kitikil_boss": {
+  "display": 211,
+  "race": 10210
+ },
+ "tr_mo_kitimandib": {
+  "display": 212,
+  "race": 10211
+ },
+ "tr_mo_kitimandib_boss": {
+  "display": 213,
+  "race": 10212
+ },
+ "tr_mo_kitinagan_boss": {
+  "display": 214,
+  "race": 10213
+ },
+ "tr_mo_kitinarak_boss": {
+  "display": 215,
+  "race": 10214
+ },
+ "tr_mo_kitinega": {
+  "display": 216,
+  "race": 10215
+ },
+ "tr_mo_kitinega_boss": {
+  "display": 217,
+  "race": 10216
+ },
+ "tr_mo_kitinocto": {
+  "display": 218,
+  "race": 10217
+ },
+ "tr_mo_kitinocto_boss": {
+  "display": 219,
+  "race": 10218
+ },
+ "tr_mo_lightbird": {
+  "display": 255,
+  "race": 10254
+ },
+ "tr_mo_lightbird_boss": {
+  "display": 256,
+  "race": 10255
+ },
+ "tr_mo_mektoub_boss": {
+  "display": 220,
+  "race": 10219
+ },
+ "tr_mo_pucetron": {
+  "display": 221,
+  "race": 10220
+ },
+ "tr_mo_pucetron_boss": {
+  "display": 222,
+  "race": 10221
+ },
+ "tr_mo_regus": {
+  "display": 223,
+  "race": 10222
+ },
+ "tr_mo_regus_boss": {
+  "display": 224,
+  "race": 10223
+ },
+ "tr_mo_ryzerb": {
+  "display": 225,
+  "race": 10224
+ },
+ "tr_mo_ryzerb_boss": {
+  "display": 226,
+  "race": 10225
+ },
+ "tr_mo_ryzoholo": {
+  "display": 227,
+  "race": 10226
+ },
+ "tr_mo_ryzoholo_boss": {
+  "display": 228,
+  "race": 10227
+ },
+ "tr_mo_ryzoholok": {
+  "display": 229,
+  "race": 10228
+ },
+ "tr_mo_ryzoholok_boss": {
+  "display": 230,
+  "race": 10229
+ },
+ "tr_mo_vampignon": {
+  "display": 231,
+  "race": 10230
+ },
+ "tr_mo_vampignon_boss": {
+  "display": 232,
+  "race": 10231
+ },
+ "tr_mo_varinx": {
+  "display": 233,
+  "race": 10232
+ },
+ "tr_mo_varinx_boss": {
+  "display": 234,
+  "race": 10233
+ },
+ "tr_mo_yber_boss": {
+  "display": 257,
+  "race": 10256
+ },
+ "tr_mo_zerx": {
+  "display": 235,
+  "race": 10234
+ },
+ "tr_mo_zerx_boss": {
+  "display": 236,
+  "race": 10235
+ },
+ "zo_mo_gibbai": {
+  "display": 237,
+  "race": 10236
+ },
+ "zo_mo_gibbai_boss": {
+  "display": 238,
+  "race": 10237
+ }
+}
