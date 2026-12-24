@@ -751,7 +751,7 @@ int Client::GroupLeadershipAAHealthEnhancement()
 				break;
 			}
 		}
-		if (raid->RaidCount() >= 18) {
+		if (raid->RaidCount() >= 7) {
 			switch (raid->GetLeadershipAA(raidAAHealthEnhancement)) {
 			case 1:
 				bonus += 30;
@@ -808,7 +808,7 @@ int Client::GroupLeadershipAAManaEnhancement()
 				break;
 			}
 		}
-		if (raid->RaidCount() >= 18) {
+		if (raid->RaidCount() >= 7) {
 			switch (raid->GetLeadershipAA(raidAAManaEnhancement)) {
 			case 1:
 				bonus += 30;
@@ -865,7 +865,7 @@ int Client::GroupLeadershipAAHealthRegeneration()
 				break;
 			}
 		}
-		if (raid->RaidCount() >= 18) {
+		if (raid->RaidCount() >= 7) {
 			switch (raid->GetLeadershipAA(raidAAHealthRegeneration)) {
 			case 1:
 				bonus += 4;
@@ -928,7 +928,7 @@ int Client::GroupLeadershipAAOffenseEnhancement()
 				break;
 			}
 		}
-		if (raid->RaidCount() >= 18) {
+		if (raid->RaidCount() >= 7) {
 			switch (raid->GetLeadershipAA(raidAAOffenseEnhancement)) {
 			case 1:
 				bonus += 10;

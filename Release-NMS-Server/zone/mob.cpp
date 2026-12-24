@@ -537,6 +537,8 @@ Mob::~Mob()
 {
 	m_destroying = true;
 
+	entity_list.ForgetFreedMob(this);   // VF 12-22: log + unlist a mob deleted while still in the entity lists
+
 	entity_list.RemoveMobFromCloseLists(this);
 	m_close_mobs.clear();
 
@@ -5584,6 +5586,11 @@ void Mob::ExecWeaponProc(const EQ::ItemInstance* inst, uint16 spell_id, Mob* on,
 
 	if (twin_proc_chance && zone->random.Roll(twin_proc_chance)) {
 		twin_proc = true;
+	}
+
+	// NMS 12-22: Riftshot I-V became an archery skill attack with no spell message, so tell the archer it fired
+	if (IsClient() && spell_id >= 44430 && spell_id <= 44434) {
+		Message(Chat::Yellow, "Riftshot!");
 	}
 
 	SetEntityVariable("ProcHint", "true");

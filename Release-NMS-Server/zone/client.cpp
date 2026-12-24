@@ -6834,7 +6834,7 @@ bool Client::IsLeadershipEXPOn() {
 
 	// raid leaders can only gain raid AA XP
 	if (r->IsLeader(this)) {
-		if (r->RaidCount() > 17)
+		if (r->RaidCount() >= 7)
 			return true;
 		else
 			return false;

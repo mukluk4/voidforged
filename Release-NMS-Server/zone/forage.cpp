@@ -224,7 +224,12 @@ bool Client::CanFish() {
 
 		float bestz = zone->zonemap->FindBestZ(rodPosition, nullptr);
 		float len = m_Position.z - bestz;
-		if(len > LineLength || len < 0.0f) {
+		// Timestream Angling (oot instance version 77): the crew fishes from a ship's deck over deep water, and the
+		// ship is not in the zone map, so the sea floor is far below. Skip the floor-distance limit there; the water
+		// check below still needs water within LineLength under the rod (user 2026-12-22).
+		const bool angling_deck = zone->GetZoneID() == 69 && zone->GetInstanceID() != 0 &&
+			zone->GetInstanceVersion() == 77;
+		if((len > LineLength && !angling_deck) || len < 0.0f) {
 			MessageString(Chat::Skills, FISHING_LAND);
 			return false;
 		}

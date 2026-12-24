@@ -56,7 +56,7 @@ int32 Client::GetMaxStat() const
 int32 Client::GetMaxResist() const
 {
 	int level = GetLevel();
-	int32 base = 500;
+	int32 base = RuleI(Character, ResistCapBase);
 	if (level > 65) {
 		base += ((level - 65) * 5);
 	}

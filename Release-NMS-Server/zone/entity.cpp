@@ -2635,9 +2635,12 @@ void EntityList::RemoveAllMobs()
 			++it;
 			continue;
 		}
-		safe_delete(it->second);
+		// VF 12-22: unlist before delete (ForgetFreedMob in ~Mob would otherwise erase under this iterator)
+		Mob *doomed = it->second;
+		npc_list.erase(it->first);
 		free_ids.push(it->first);
 		it = mob_list.erase(it);
+		safe_delete(doomed);
 	}
 }
 
@@ -2764,6 +2767,34 @@ void EntityList::RemoveAllEncounters()
  * @param delete_id
  * @return
  */
+void EntityList::ForgetFreedMob(Mob *mob)
+{
+	if (!mob) {
+		return;
+	}
+	const uint16 id   = mob->GetID();
+	auto         m_it = mob_list.find(id);
+	auto         n_it = npc_list.find(id);
+	const bool   in_m = m_it != mob_list.end() && m_it->second == mob;
+	const bool   in_n = n_it != npc_list.end() && n_it->second == mob;
+	if (!in_m && !in_n) {
+		return;
+	}
+	LogError(
+		"VF freed-mob: [{}] id [{}] npc_type [{}] deleted while still listed (mob_list [{}] npc_list [{}]) pet [{}] "
+		"owner_id [{}] hp [{}] zone [{}] v [{}] inst [{}]. Erased from the lists.",
+		mob->GetName(), id, mob->IsNPC() ? mob->CastToNPC()->GetNPCTypeID() : 0, in_m, in_n, mob->IsPet(),
+		mob->GetOwnerID(), mob->GetHP(),
+		zone ? zone->GetShortName() : "?", zone ? zone->GetInstanceVersion() : 0, zone ? zone->GetInstanceID() : 0
+	);
+	if (in_n) {
+		npc_list.erase(n_it);
+	}
+	if (in_m) {
+		mob_list.erase(m_it);
+	}
+}
+
 bool EntityList::RemoveMob(uint16 delete_id)
 {
 	if (delete_id == 0) {
@@ -2781,11 +2812,13 @@ bool EntityList::RemoveMob(uint16 delete_id)
 		else if (client_list.count(delete_id)) {
 			entity_list.RemoveClient(delete_id);
 		}
-		safe_delete(it->second);
+		// VF 12-22: erase before delete, so ~Mob's ForgetFreedMob check sees only mobs deleted some other way
+		Mob *doomed = it->second;
 		if (!corpse_list.count(delete_id)) {
 			free_ids.push(it->first);
 		}
 		mob_list.erase(it);
+		safe_delete(doomed);
 		return true;
 	}
 	return false;

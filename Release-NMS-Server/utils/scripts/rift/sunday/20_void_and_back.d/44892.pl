@@ -15,6 +15,11 @@ sub EVENT_SPELL_EFFECT_CLIENT {
         $client->Message(13, "The Void cannot reach you while you Hold the Line.");
         return;
     }
+    # Blocked inside the Siege of Seb (Sebilis instance version 61), user 2026-12-22.
+    if ($zoneid == 89 && $instanceversion == 61) {
+        $client->Message(13, "The Siege of Seb holds you here. Leave through the Way Home portal.");
+        return;
+    }
 
     if ($zoneid != $VOID_ID) {
         if (!$client->GetGM() && (($client->GetAccountBucket('pop.flags.maelin') || 0) != 1)) {

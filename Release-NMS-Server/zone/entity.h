@@ -300,6 +300,9 @@ public:
 	void	AddProximity(NPC *proximity_for);
 	void	Clear();
 	bool	RemoveMob(uint16 delete_id);
+	// VF 12-22: called from ~Mob. A mob deleted while still in mob_list/npc_list (a dangling entry that
+	// crashed Seb's Lua list walks) is logged with who it was, and erased so nothing can touch it again.
+	void	ForgetFreedMob(Mob *mob);
 	bool	RemoveClient(uint16 delete_id);
 	bool	RemoveClient(Client* delete_client);
 	bool	RemoveNPC(uint16 delete_id);
