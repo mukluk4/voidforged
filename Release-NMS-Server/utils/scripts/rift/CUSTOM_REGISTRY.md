@@ -244,13 +244,18 @@ Every zone and creature we make gets a row here, the day it is made. Check this 
 | 10110 | Piggy Bank | M2 toy, display 110 | Grab3D (CC0) | not yet | Whymsydale; built 2026-12-10; toybox NPCs 1291000-1291012 |
 | 10111 | Music Box | M2 toy, display 111 | Grab3D (CC0) | not yet | Whymsydale; built 2026-12-10; toybox NPCs 1291000-1291012 |
 | 10112 | Stacking Rings | M2 toy, display 112 | Grab3D (CC0) | not yet | Whymsydale; built 2026-12-10; toybox NPCs 1291000-1291012 |
-| 10113 | Candy Unicorn | M2 toy, display 113 | GarrettSmith (CC BY 4.0) | not yet | built 2026-12-24, Sunday step 86 staged; arms posed down, waddle; Whymsydale trash + boss Sparkle 1291004/1291012 |
+| 10113 | Candy Unicorn | M2 rigged, own made-up moves, display 113 | GarrettSmith (CC BY 4.0) | not yet | built 2026-12-24, Sunday step 86 staged; walk, attacks and death made by us; Whymsydale trash + boss Sparkle 1291004/1291012 |
 | 10114 | Cupcake Kitty | M2 toy, display 114 | MashaMax_2022 (CC BY 4.0) | not yet | built 2026-12-24, Sunday step 86 staged; Whymsydale 1291000 |
 | 10115 | Sparkle Heart | M2 toy, display 115 | PriscilaSantiago (CC BY 4.0) | not yet | built 2026-12-24, Sunday step 86 staged; Whymsydale 1291002 |
 | 10116 | Big Lollipop | M2 toy, display 116 | AT design studio (CC BY 4.0) | not yet | built 2026-12-24, Sunday step 86 staged; Whymsydale 1291005 |
 | 10117 | Jolly Santa | M2 toy, display 117 | besturkan (CC BY-NC 4.0) | not yet | built 2026-12-24, Sunday step 86 staged; thinned 142k -> 23k tris; not used yet, fits Clugg's Winterhold |
 | 10118 | Bee Wee | M2 rigged, display 118 | Zainal Abd. Kahar (CC BY 4.0) | not yet | built 2026-12-24, Sunday step 86 staged; rigged, own flying animation; Whymsydale 1291003/1291011 |
 | 10119 | Dancing Flower | M2 toy, display 119 | magicalcelery (CC BY 4.0) on our own stem | not yet | built 2026-12-24, Sunday step 86 staged; Whymsydale 1291001 |
+| 10120 | Mint Unicorn | M2 rigged, colour version of 10113, display 120 | GarrettSmith (CC BY 4.0) | not yet | built 2026-12-24, Sunday step 86 staged; same moves as 10113; Whymsydale foals 1291006-1291010 in this order |
+| 10121 | Blueberry Unicorn | M2 rigged, colour version of 10113, display 121 | GarrettSmith (CC BY 4.0) | not yet | built 2026-12-24, Sunday step 86 staged; same moves as 10113; Whymsydale foals 1291006-1291010 in this order |
+| 10122 | Lemon Unicorn | M2 rigged, colour version of 10113, display 122 | GarrettSmith (CC BY 4.0) | not yet | built 2026-12-24, Sunday step 86 staged; same moves as 10113; Whymsydale foals 1291006-1291010 in this order |
+| 10123 | Grape Unicorn | M2 rigged, colour version of 10113, display 123 | GarrettSmith (CC BY 4.0) | not yet | built 2026-12-24, Sunday step 86 staged; same moves as 10113; Whymsydale foals 1291006-1291010 in this order |
+| 10124 | Orange Unicorn | M2 rigged, colour version of 10113, display 124 | GarrettSmith (CC BY 4.0) | not yet | built 2026-12-24, Sunday step 86 staged; same moves as 10113; Whymsydale foals 1291006-1291010 in this order |
 | 10300 | Minotaur Berserker | M2 rigged glTF, display 300 | Sketchfab, Yury Misiyuk (CC BY 4.0) | checked 12-10 | built 2026-12-10; own walk/idle + authored chop/hook/slam/kick |
 | 10301 | Red Dragon | M2 rigged glTF, display 301 | Sketchfab, OSCAR CREATIVO (CC BY-NC 4.0, VF non-commercial) | checked 12-10 | built 2026-12-10; cut to 20k tris; generated walk/run, attacks sliced from its reel |
 | 10302 | Monster Orc | M2 auto-rigged (Minotaur skeleton), display 302 | Sketchfab, Trident.AI (Sketchfab Standard) | checked 12-10 | built 2026-12-10; Minotaur walk/idle, damped arms, brute attacks (headbutt/shoulder/stomp/kick) |

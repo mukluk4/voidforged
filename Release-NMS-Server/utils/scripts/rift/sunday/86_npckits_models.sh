@@ -1,4 +1,4 @@
-# Sunday step: 28 new models for Hailstone players (user's NPCKits + Whymsy picks, 2026-12-24).
+# Sunday step: 33 new models for Hailstone players (user's NPCKits + Whymsy picks, 2026-12-24).
 # 10113-10119 new Whymsydale residents (Candy Unicorn, Cupcake Kitty, Sparkle Heart, Big Lollipop, Jolly Santa, Bee Wee,
 # Dancing Flower); 10322-10340 quest and event props (shed, fences, boots, tools, camp, planks, rack, banner, marker,
 # churn, altar, notice board, chests, rune stone, hay cart, camp fire, scrap pile); 10341 Plant Monster, 10342 Striped Wasp.
@@ -11,7 +11,7 @@ RUN_AFTER_FAILURE=1
 PATCH_LINE=' - New creature and scenery models added'
 CHANGED='archives/patch-voidforged.MPQ m2/eq_race_model_overrides.txt voidforged-creatures-credits.txt'
 ADDED='archives/patch-voidforged-props1224.MPQ'
-NEW_RACES='10113 10114 10115 10116 10117 10118 10119 10322 10323 10324 10325 10326 10327 10328 10329 10330 10331 10332 10333 10334 10335 10336 10337 10338 10339 10340 10341 10342'
+NEW_RACES='10113 10114 10115 10116 10117 10118 10119 10120 10121 10122 10123 10124 10322 10323 10324 10325 10326 10327 10328 10329 10330 10331 10332 10333 10334 10335 10336 10337 10338 10339 10340 10341 10342'
 
 live_h() { awk -F'\t' -v p="$1" '$1=="H" && $4==p {print $2}' $VF/patch/manifest.txt; }
 md5() { md5sum < "$1" | cut -d' ' -f1; }
@@ -20,7 +20,7 @@ ready() {
 	local f r ov=$D/pack/m2/eq_race_model_overrides.txt old new live
 	for f in $CHANGED $ADDED; do have_file $D/pack/$f || return 1; done
 	for f in $CHANGED; do have_file $D/base/$f || return 1; done
-	[ "$(md5 $D/pack/archives/patch-voidforged.MPQ)" = 55556bcffb323d2eece9b717cfa5339b ] || { echo "  pack tables are not the proved build"; return 1; }
+	[ "$(md5 $D/pack/archives/patch-voidforged.MPQ)" = b0f7f5bb305b4fdd5822f21f5697c24b ] || { echo "  pack tables are not the proved build"; return 1; }
 	[ "$(md5 $D/base/archives/patch-voidforged.MPQ)" = 283c0b23839203b54d851343685dd2f7 ] || { echo "  base tables are not 48's"; return 1; }
 	# each changed file extends exactly what is live now (48's), or is ours already (re-run)
 	for f in $CHANGED; do
@@ -38,7 +38,7 @@ ready() {
 		tr -d '\r' < $ov | grep -q "^\[race $r\]$" || { echo "  race $r missing"; return 1; }
 		! tr -d '\r' < $D/base/m2/eq_race_model_overrides.txt | grep -q "^\[race $r\]$" || { echo "  race $r already shipped"; return 1; }
 	done
-	[ "$(tr -d '\r' < $ov | grep -c '^\[race ')" = $(( $(tr -d '\r' < $D/base/m2/eq_race_model_overrides.txt | grep -c '^\[race ') + 28 )) ] || { echo "  race count is not base + 28"; return 1; }
+	[ "$(tr -d '\r' < $ov | grep -c '^\[race ')" = $(( $(tr -d '\r' < $D/base/m2/eq_race_model_overrides.txt | grep -c '^\[race ') + 33 )) ] || { echo "  race count is not base + 33"; return 1; }
 	! tr -d '\r' < $ov | grep -qE '^\[race (2[0-9]{4}|[3-9][0-9]{4})\]' || { echo "  race 20000+ (BYO) in race list"; return 1; }
 	! tr -d '\r' < $ov | grep -qE '^creaturedisplay = [0-9]{1,4}$' || { echo "  race list has low display ids"; return 1; }
 	! grep -qai -e lego -e brick $ov $D/pack/voidforged-creatures-credits.txt || { echo "  LEGO in race list or credits"; return 1; }
