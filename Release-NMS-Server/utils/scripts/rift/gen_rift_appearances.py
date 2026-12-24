@@ -7,7 +7,7 @@
 #
 #   python gen_rift_appearances.py <out.lua> --client <RoF2 client dir> --races <hailstone race_models.inc>
 #          [--extra-global ael_chr ...]   (model files a pending client patch adds to GlobalLoad.txt)
-# The database is read on the box over SSH (RIFT_SSH, default the voidforged box).
+# The database is read on the box over SSH (set RIFT_SSH to the ssh command).
 import argparse, json, os, re, subprocess, sys
 from collections import Counter, defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -44,7 +44,9 @@ THEMED_ZONES = {
 }
 
 models = ClientModels(args.client, args.races, args.extra_global)
-SSH = os.environ.get('RIFT_SSH', 'ssh -i ~/.ssh/voidforged_box foadumf@192.168.1.15').split()
+if not os.environ.get('RIFT_SSH'):
+    raise SystemExit('Set RIFT_SSH to the ssh command for the server, such as: ssh -i <key file> <user>@<host>')
+SSH = os.environ['RIFT_SSH'].split()
 
 ZONES = ['codecay', 'sebilis', 'chardok',
          'befallen', 'karnor', 'mistmoore', 'fearplane', 'cazicthule', 'charasis', 'permafrost',
