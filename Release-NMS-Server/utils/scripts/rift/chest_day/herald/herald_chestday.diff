@@ -1,0 +1,29 @@
+--- contracts/herald/1210100.lua
++++ 1210100.lua
+@@ -19,6 +19,9 @@
+ if not ph_ok then phhub = nil end
+ local sr_ok, srhub = pcall(require, "salvage")
+ if not sr_ok then srhub = nil end
++-- Chest Day (rift/chest_day, 2026-12-24): lines starting "mimic"; loaded with pcall like the others
++local cd_ok, cdhub = pcall(require, "chestday")
++if not cd_ok then cdhub = nil end
+ 
+ local function link(text) return "[" .. eq.say_link(text, true, text) .. "]" end
+ 
+@@ -133,6 +136,7 @@
+     -- before Seb: its words ("return", "begin") match anywhere in a line, and "hunt return" / "salvage return" are ours
+     if phhub and phhub.host(e) then return end
+     if srhub and srhub.host(e) then return end
++    if cdhub and cdhub.host(e) then return end   -- before Seb too: "mimic return" and "mimic records" are ours
+     -- GM: "seb close <inst>" or "seb close all" ends stuck runs (no rewards)
+     if client:Admin() >= cfg.gm_status then
+         local arg = msg:lower():match("^%s*seb close%s+(%w+)")
+@@ -166,6 +170,8 @@
+         if ph then links[#links + 1] = ph end
+         local sr = srhub and srhub.menu_link(client)
+         if sr then links[#links + 1] = sr end
++        local cd = cdhub and cdhub.menu_link(client)   -- also pays marks owed to someone who was cut off
++        if cd then links[#links + 1] = cd end
+         if #links == 0 then
+             npc:Say("No events are open yet. Come back soon.")
+             return

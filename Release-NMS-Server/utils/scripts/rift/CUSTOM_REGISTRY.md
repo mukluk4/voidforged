@@ -489,3 +489,10 @@ Shared helper `vf_weekly_events.lua` (both lua_modules dirs). Every event hosted
 |---|---|---|
 | data buckets | vfev_<week>_<char id> = "key,key,..." (21 days) | events finished that HtL week (Sun 12:00 UTC weeks) |
 | event keys | seb, exodus, duel, angling, caravan, heist, library, paradox, salvage | one per event; names in W.NAMES |
+
+## Vonova: ball lightning nimbus + Chest Day (2026-12-24)
+
+| What | Number | Notes |
+|---|---|---|
+| spell effect (spellsnew.eff) | 675, emitters 2577-2580 | Nimbus of Ball Lightning by Vonova; Wizard tier 5 set nimbus, Sunday step 84 (12-27) |
+| Chest Day (rift/chest_day, Sunday step 85, GM-only) | veeshan v66; NPCs 1211100-1211107; titles 300720-300721; items from 985200; spells from 44992 | event by Vonova; NPCs = Chest_Day_Timer, Mimic_Portal, Ravenous/Skittish/Baby_Mimic, Twin_Peaks, Lil_Peak, Loot_Pile; items/spells reserved only; client file veeshan_chr.txt gains mim,mim_chr |
