@@ -17,6 +17,9 @@ return {
     keeper_greet_radius = 40,   -- the Herald of Events (hub NPC) greets and pays a member with a pending claim inside this box
     gm_min_roster = 1,                -- exo gm mode (hub): a GM's test group of any size launches
     party_range = 150,                -- members farther than this from the hub NPC are left behind
+    -- Testing (user 2026-12-21): true = every run starts with pay off (no marks, titles, records or claims; the
+    -- report and a test stats row only). A GM can still say exo gm pay on for one run. false = normal pay.
+    rewards_off = true,
 
     -- GM switch (data bucket exo_mode): unset or "gm" = GM only (status >= gm_status); "on" = everyone;
     -- "test" = GM only, plus the test rules below (roster minimum 1, GM commands, wider windows).
@@ -87,18 +90,20 @@ return {
     -- focus = seconds of the whole raid's measured damage (HP = D x focus).
     -- class = which melee band of damage.melee applies (trash / elite / thane); melee = false: never attacks.
     -- Waves (sentries tagged by wave) override focus per spawn: see waves. Test mode: every focus x time_scale.
+    -- slow_snare_immune: players' slows, roots and snares do not hold (the five bosses). hard_cc_immune: mez, charm,
+    -- stun, fear.
     mobs = {
-        veyr      = { focus = 120, delay = 30, class = "elite", hard_cc_immune = true },   -- after the 20 s sample
-        orra      = { focus = 120, delay = 30, class = "elite", hard_cc_immune = true },
+        veyr      = { focus = 120, delay = 30, class = "elite", hard_cc_immune = true, slow_snare_immune = true },   -- after the 20 s sample
+        orra      = { focus = 120, delay = 30, class = "elite", hard_cc_immune = true, slow_snare_immune = true },
         sentry    = { focus = 12, delay = 30, class = "trash" },
-        vor       = { focus = 150, delay = 32, class = "elite" },
+        vor       = { focus = 150, delay = 32, class = "elite", slow_snare_immune = true },
         cantor    = { focus = 12, delay = 34, class = "trash" },
         herald    = { focus = 6,  delay = 30, class = "trash", melee = false },   -- a runner: never attacks
         patrol    = { focus = 30, delay = 30, class = "trash" },    -- alarm reactions: x3 for the 30-minute run
-        iven      = { focus = 90, delay = 32, class = "elite" },
+        iven      = { focus = 90, delay = 32, class = "elite", slow_snare_immune = true },
         oathguard = { focus = 36, delay = 30, class = "trash" },
         hound     = { focus = 12, delay = 30, class = "trash" },
-        thane     = { focus = 360, delay = 32, class = "thane", hard_cc_immune = true },
+        thane     = { focus = 360, delay = 32, class = "thane", hard_cc_immune = true, slow_snare_immune = true },
     },
     -- Sentry waves sized to the raid. count = ceil(living / per_living), 1..max; each sentry gets
     -- max(min_focus, focus_total / count) seconds of focus, so a wave costs about focus_total seconds of the
@@ -435,12 +440,13 @@ return {
         { after = "winch",  spot = { 20, 20, 3.8, 128 } },
     },
     -- Route sections for Venril's hunt, from the chamber to the gate. A character is in the last section
-    -- whose min_x they have passed (the route runs west to east, x rising).
+    -- whose min_x they have passed (the route runs west to east, x rising). place: its name in the vague warning
+    -- ("His gaze falls on ..."); not "the west yard", which is his own vantage in the towers stage.
     sections = {
-        { name = "A", min_x = -9999, pad = { -739, -111, 12.6, 128 } },
-        { name = "B", min_x = -560,  pad = { -514, -22, 3.8, 128 } },
-        { name = "C", min_x = -330,  pad = { -238, 20, 3.8, 128 } },
-        { name = "D", min_x = -150,  pad = { -108, 20, 6.9, 128 } },
+        { name = "A", min_x = -9999, pad = { -739, -111, 12.6, 128 }, place = "his own chamber" },
+        { name = "B", min_x = -560,  pad = { -514, -22, 3.8, 128 }, place = "the yard inside the tower door" },
+        { name = "C", min_x = -330,  pad = { -238, 20, 3.8, 128 }, place = "the tower standards" },
+        { name = "D", min_x = -150,  pad = { -108, 20, 6.9, 128 }, place = "the bridge and the gate beyond" },
     },
 
     -- ------------------------------------------------------------------ objectives
@@ -484,7 +490,10 @@ return {
     -- hold_seconds finishes the run (the Way Out still works).
     -- (open_seconds: at 60 the skill lab's learning raids, which regroup 60 s after each stage, reached the Way
     -- Out after it had closed: 0/30 per row)
-    exit = { radius = 35, z = 8, hold_seconds = 5, open_seconds = 120, proximity_counts = false },
+    -- gate_zone, gate_x: while the Way Out is open, crossing a zone line to this zone (86 Dreadlands) from this x or
+    -- beyond (the gate side; the lines are near x 402-405) is an escape too, on foot.
+    exit = { radius = 35, z = 8, hold_seconds = 5, open_seconds = 120, proximity_counts = false,
+             gate_zone = 86, gate_x = 320 },
 
     -- ------------------------------------------------------------------ pressure
     alarm = { patrol_at = 25, elite_at = 50, guard_at = 75, venril_at = 100, max = 100 },

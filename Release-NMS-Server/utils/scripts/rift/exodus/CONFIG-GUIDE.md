@@ -48,7 +48,7 @@ focus of 120 means the whole raid needs about 120 s to kill it. Test mode multip
 |---|---|---|---|
 | `mobs.<kind>.focus` | veyr 120, orra 120, sentry 12, vor 150, cantor 12, herald 6, patrol 30, iven 90, oathguard 36, hound 12, thane 360 | Seconds of the raid's damage needed to kill that mob. Raising = longer fights, lowering = shorter. | Use (at each spawn) |
 | `mobs.<kind>.delay` | 30-34 (see file) | Attack delay passed to the NPC (higher = slower swings). | Use (at spawn) |
-| `mobs.<kind>.class` | trash / elite / thane (herald `melee = false`) | Which melee damage band applies (section 3). `hard_cc_immune` flags on veyr, orra, thane. | Use |
+| `mobs.<kind>.class` | trash / elite / thane (herald `melee = false`) | Which melee damage band applies (section 3). `hard_cc_immune` flags on veyr, orra, thane; `slow_snare_immune` (slows, roots, snares) on veyr, orra, vor, iven, thane. | Use |
 | `waves.chamber` | focus_total 135, per_living 3, max 12, min_focus 6 | Wave after Veyr: count = ceil(living / per_living), 1..max; each sentry gets `max(min_focus, focus_total / count)` seconds of focus. `focus_total` is the wave's total cost in raid-seconds at any size. | Use |
 | `waves.lock` | every 30, focus_total 18, per_living 9, max 4, min_focus 4 | Same meaning; `every` = seconds between waves until the oath is answered. | Use |
 | `waves.towers` | every 45, focus_total 18, per_living 9, max 4, min_focus 4 | Same; until both standards burn. | Use |

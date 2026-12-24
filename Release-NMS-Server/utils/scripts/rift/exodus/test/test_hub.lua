@@ -280,6 +280,7 @@ test("raid launch of 6 writes the record, active buckets and moves everyone", fu
     eq_(calls.create[1][1], "karnor"); eq_(calls.create[1][2], 62); eq_(calls.create[1][3], 7200)
     eq_(data.exo_run_77, "normal|on|1|1:RaiderA:1001,2:RaiderB:1002,3:RaiderC:1003,4:RaiderD:1004,5:RaiderE:1005,6:RaiderF:1006")
     eq_(data["ttl:exo_run_77"], "7200")
+    eq_(data.nozone_77, "1", "players cannot #zone inside the run"); eq_(data["ttl:nozone_77"], "7200")
     eq_(#calls.assign, 6)
     for i, m in ipairs(ms) do
         eq_(data["exo_active_" .. i], "77"); eq_(data["ttl:exo_active_" .. i], "7200")

@@ -221,11 +221,13 @@ local function tick_herald(exo, R, i, now)
 end
 
 -- ---------------------------------------------------------------------------- alarm reactions
-local function spawn_reaction(exo, R, kind)
+-- told: the line that announced it was just sent (vague wording: one line per moment)
+local function spawn_reaction(exo, R, kind, told)
     local cfg = exo.cfg
     local pad = director.approach_pad(exo, R)
     if exo.spawn(kind, pad, "alarm") then
-        if kind == "patrol" then
+        if told and text.mode(cfg) == "vague" then -- (nothing more to say)
+        elseif kind == "patrol" then
             text.send(exo, "patrol_answers")
         else
             text.send(exo, "iven_hunts")
@@ -235,13 +237,13 @@ local function spawn_reaction(exo, R, kind)
 end
 
 -- Patrol or Iven: at most one of each alive; extra calls wait in R.director.queue
-function director.summon(exo, R, kind)
+function director.summon(exo, R, kind, told)
     local d = state(R)
     if #exo.mobs_of(kind) > 0 then
         table.insert(d.queue, kind)
         exo.log("alarm_queue", { kind = kind })
     else
-        spawn_reaction(exo, R, kind)
+        spawn_reaction(exo, R, kind, told)
     end
 end
 
@@ -251,7 +253,7 @@ local function react(exo, R, kind)
         table.insert(d.deferred, kind)   -- fires when the lock ends (and only once mobs can be scaled)
         exo.log("alarm_deferred", { kind = kind })
     else
-        director.summon(exo, R, kind)
+        director.summon(exo, R, kind, true)
     end
 end
 
@@ -309,11 +311,11 @@ function director.reinforce(exo, R)
         at = string.format("%.0f,%.0f", pad[1], pad[2]) })
 end
 
-local function spawn_guard(exo, R)
+local function spawn_guard(exo, R, told)
     local d = state(R)
     d.guard_pending, d.guard_done = false, true
     if exo.spawn("oathguard", exo.cfg.spots.oathguard, "alarm") then
-        text.send(exo, "oathguard")
+        if not (told and text.mode(exo.cfg) == "vague") then text.send(exo, "oathguard") end
         exo.log("alarm_spawn", { kind = "oathguard" })
     end
 end
@@ -518,6 +520,7 @@ end
 -- The NPC (kind "venril") is relocated with GMMove (no pathing to fail); it cannot be damaged or aggroed
 -- (special abilities 19, 20, 24, 25, 35 in the SQL row) and is never aggro'd by the script.
 local function sec_name(cfg, i) return cfg.sections[i] and cfg.sections[i].name or "-" end
+local function sec_place(cfg, i) return cfg.sections[i] and cfg.sections[i].place or "the castle" end
 
 local function V_of(R)
     local d = state(R)
@@ -790,7 +793,7 @@ local function venril_warn(exo, R, section, why)
     local grace = (why == "time" or why == "stragglers") and director.grace_until(exo, R, section)
     if grace and grace > at then at = grace end
     V.mode, V.section, V.descend_at, V.warn_why = "warn", section, at, why
-    text.send(exo, "venril_warn", { section = sec_name(cfg, section), secs = at - now })
+    text.send(exo, "venril_warn", { section = sec_name(cfg, section), place = sec_place(cfg, section), secs = at - now })
     exo.log("venril_warn", { __order = { "section", "why" }, section = sec_name(cfg, section), why = why, descend_in = at - now,
         grace = (grace and grace > now + cfg.venril.warn_seconds) and "yes" or nil })
 end
@@ -963,7 +966,7 @@ local function tick_venril_inner(exo, R, now)
             local g = director.grace_until(exo, R, V.section, V.descend_at)
             if g and g > V.descend_at then
                 V.descend_at = g
-                text.send(exo, "venril_warn", { section = sec_name(cfg, V.section), secs = g - now })
+                text.send(exo, "venril_warn", { section = sec_name(cfg, V.section), place = sec_place(cfg, V.section), secs = g - now })
                 exo.log("venril_warn", { __order = { "section", "why" }, section = sec_name(cfg, V.section), why = "time",
                     descend_in = g - now, grace = "yes" })
             end
@@ -1957,11 +1960,11 @@ function director.on_stage(exo, R, stage)
     if not R.over then venril_watch_stage(exo, R) end
 end
 
-function director.on_alarm(exo, R, old, new)
+function director.on_alarm(exo, R, old, new, reason)
     local d, a = state(R), exo.cfg.alarm
     if new >= a.patrol_at and not R.alarm_fired[a.patrol_at] then
         R.alarm_fired[a.patrol_at] = true
-        text.send(exo, "alarm_patrol")
+        if not (reason == "herald" and text.mode(exo.cfg) == "vague") then text.send(exo, "alarm_patrol") end
         react(exo, R, "patrol")
     end
     if new >= a.elite_at and not R.alarm_fired[a.elite_at] then
@@ -1973,7 +1976,7 @@ function director.on_alarm(exo, R, old, new)
         R.alarm_fired[a.guard_at] = true
         text.send(exo, "alarm_guard")
         if #exo.mobs_of("thane") > 0 and #exo.mobs_of("oathguard") == 0 then
-            spawn_guard(exo, R)
+            spawn_guard(exo, R, true)
         elseif not d.guard_done then
             d.guard_pending = true
         end

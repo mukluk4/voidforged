@@ -95,6 +95,7 @@ arrival grace. Winch cantor and far-sentry times are in winch progress (segments
 | `GM-TESTING.md` | GM modes, small-group knobs, mid-run tools, test plan, rollback |
 | `quests/karnor/v62/player.lua` | thin: forwards events to core |
 | `quests/karnor/v62/<npc id>.lua` | thin: forward events to core (one per event npc id + controller) |
+| `quests/karnor/v62/spells/<spell id>.lua` | thin: evacuations do not take hold in a run (`exo.evac`) |
 | `quests/thevoida/1210200.lua` | hub NPC: preview, confirm, launch, return, retire, claims, records, GM switch |
 | `sql/2026_12_14_01_exodus.sql` (+ `_undo.sql`) | npc_types, zone row v62, doors v62, zone_points v62, spawns, titles |
 | `test/` | offline simulation (mock world) and unit tests, run with lupa |
@@ -308,14 +309,20 @@ warnings → wipe / roster-floor checks → `scale.tick` → `stages.tick` → `
 - **Roster floor**: active members < min roster (cfg.min_roster, or cfg.test.min_roster in test) → `fail("too few left")`.
 - **Disconnect / leaving**: an active member not in the zone becomes `linkdead` with `dc_at`; back in zone before
   `cfg.disconnect_seconds` → `active` again (moved to the rally pad on `enter_zone`); after it → `retired`.
-  `exo retire` does it voluntarily. Leadership passes to another active member in zone if the leader is not active,
+  `exo retire` (also `exo quit`, `exo withdraw`; `exo exit` / `exo leave` before the exit) does it voluntarily, after a
+  confirm. Leadership passes to another active member in zone if the leader is not active,
   and returns to the launch's leader (`first_leader_id`) when they are active and here again (log `leader why=returned`).
   **Arrival grace**: for `cfg.arrival_grace` (45) s after the launch a member never yet seen in the instance is
   "arriving": no linkdead sweep, no leadership change, no messages.
   A linkdead member is waited for at the exit until the Way Out closes (then left behind); a retired one is not.
 - **Zone lines**: `player_event("zone")` returns -1 while the run is not over (message: withdraw through the
   status link `exo retire`, then the hub brings you out). After over: allow.
-- **Doors**: `player_event("click_door")`: the lock door (`spots.lock_door`) is blocked until checkpoint `lock`.
+  In stage `exit`, crossing to `exit.gate_zone` (86) from x >= `exit.gate_x` counts as an escape (`stages.leave`, on foot) and returns 0.
+  Players' `#zone` is off in a run's instance (bucket `nozone_<instance>`, set at launch, cleared at the end; GMs keep it).
+- **Evacuations**: `quests/karnor/v62/spells/<id>.lua` (one per spell with effect 88) return `exo.evac(e.target)`: 1 for an
+  active member of a run, so the spell, item or ability does not take hold. This hook also covers AAs, which skip
+  `event_cast_begin` on this server.
+- **Doors**: `player_event("click_door")`: the lock door (`spots.lock_door`) is blocked until checkpoint `lock`. After it, every click only opens the door (`stages.open_lock_door`, engine click blocked): clients swing it shut after ~10 s and the engine's own click on it would send "close".
 - **Finish** (`exo.finish`, called by stages when the exit settles): rating via `pay.rating`, `pay.settle`,
   records, titles, summary to everyone, report flush, `over`. Instance timer set to 180 s; zone lines open.
 - **Fail**: depop event NPCs, `pay.settle` (banked marks only, no multipliers), summary, report flush, `over`,
@@ -661,7 +668,7 @@ a member within range of a usable prop gets its link, at most once per 15 s per 
 - **exit** (the Way Out, after the rift's end-of-run portal; no rift code is used): entering spawns npc
   1210207 `the_Way_Out` (the look of the rift's Rift_Portal: race 329, gender 2, size 12, on the prop template)
   at `spots.exit`, open for `exit.open_seconds` (120: at 60 the skill lab's learning raids, which regroup after each stage, reached it closed) × time scale in test runs, never past the deadline
-  (`R.exit.closes_at`; 10 s before it closes a warning). Vague text: an emote when it opens ("The Way Out opens
+  (`R.exit.closes_at`; 10 s before it closes a warning). Vague text: an on-screen notice when it opens ("The Way Out opens
   beyond the Dreadlands gate."), no instruction. A member who is active and alive within `exit.radius` / `exit.z`
   of it hails it (NPC say "hail") or says `exo leave` (a saylink is offered beside it; headless members can say
   it): `R.roster[id].escaped` is set (status stays active), "<name> steps through the Way Out.", their
@@ -890,6 +897,14 @@ key in `exodus_text.T` with an explicit wording `x` (the instructive line) and a
 seal and the escape are core's own marquees) / me / me15 / mequee / emote / shout (from the source mob, zone-wide 263 / 262)
 / none. True-damage lines stay ("X hits you for N."), without percentages. `exo status` in vague: stage, clock,
 the castle's mood, rescues, marks; Venril "watching / stirring / hunting".
+Clue lines (2026-12-24, vague only): Venril's warning names the place he is coming for (`sections[].place`); a holder
+whose twin standard is not held hears that the flame will not grow (`channel_alone`), then the usual `channel_me` once it
+is held; the lock opens with what each torn order is about (`oath_readers`); Vor killed first names the standards nobody
+holds that do not burn yet (`towers_vor_first`).
+One line per moment (2026-12-24, vague only): an escaped herald is one line (`herald_escaped`) that also stands for the alarm
+it adds, the patrols it brings and a patrol sent at that moment; Iven or the Oathguard adds one more. A pike is one line for
+the raid, with no count. A torn order is told to its carrier once (`exo status` repeats it). The Way Out opening is on every
+screen, Thane's judgment on the marked member's.
 Marks: a member marked by a mechanic carries a harmless icon (`cfg.marks`, ApplySpellBuff with a duration override;
 -1 = until faded) for its duration: cinder_writ 5413, charm (brand) 24193, hunters_mark 5386, judgment 24194,
 fixate 42072. All are detrimental, resisttype 0, with effect 254 or CHA +0, no cast text, recourse or nimbus.

@@ -69,13 +69,14 @@ end
 -- The speaker plus raid/group members within party_range of the NPC. Members who already have a run or may
 -- not use the NPC stay behind (`skipped`); members out of range are only counted (`far`).
 local function party_of(npc, client)
-    -- gm mode: the GM's raid or group comes whatever their status; test and open: as may_use says
-    local gm_party = mode() == "gm" and is_gm(client)
+    -- A GM (any mode) brings their whole raid or group in this zone, whatever their status and distance
+    -- (VF testing, user 2026-12-21); otherwise as may_use says, within party_range
+    local gm_party = is_gm(client)
     local party, skipped, seen, far = { client }, {}, { [client:CharacterID()] = true }, 0
     local function add(m)
         if not (m and m.valid) or seen[m:CharacterID()] then return end
         seen[m:CharacterID()] = true
-        if m:CalculateDistance(npc) > cfg.party_range then far = far + 1; return end
+        if not gm_party and m:CalculateDistance(npc) > cfg.party_range then far = far + 1; return end
         if not (gm_party or may_use(m)) or active_instance(m) then skipped[#skipped + 1] = m:GetCleanName(); return end
         party[#party + 1] = m
     end
@@ -171,7 +172,7 @@ local function launch(npc, client, difficulty)
         say(npc, client, "Your escape is still going. " .. link("return") .. " to it, or " .. link("retire") .. " from it.")
         return
     end
-    if not may_begin(client) then
+    if not is_gm(client) and not may_begin(client) then   -- a GM may launch without leading (VF testing)
         say(npc, client, "Only your leader can begin the escape for your party.")
         return
     end
@@ -198,6 +199,9 @@ local function launch(npc, client, difficulty)
     eq.delete_data("exo_state_" .. instance_id)   -- (instance ids are reused: never a previous run's state)
     eq.set_data("exo_run_" .. instance_id,
         difficulty .. "|" .. mode() .. "|" .. client:CharacterID() .. "|" .. table.concat(parts, ","), ttl)
+    -- no #zone for players in this copy of the castle (C++ #zone check, as the Sebilis siege): "#zone 0" lands on
+    -- the zone's safe point, beside the Way Out. Lifted when the run ends (core end_run)
+    eq.set_data("nozone_" .. instance_id, "1", ttl)
     say(npc, client, string.format("%s escape: %d of you, %d rescues in the pool. Go, and be quick.", cap(difficulty), n, rescue_pool(n)))
     if #skipped > 0 then
         say(npc, client, table.concat(skipped, ", ") .. " stay" .. (#skipped == 1 and "s" or "") .. " behind.")

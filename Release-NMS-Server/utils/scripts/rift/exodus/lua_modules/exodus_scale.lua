@@ -20,9 +20,11 @@ local function mean_from(list, from)
 end
 
 -- SpecialAbility ids (common/emu_constants.h)
+local SA_SLOW_IMMUNE   = 12
 local SA_MEZ_IMMUNE    = 13
 local SA_CHARM_IMMUNE  = 14
 local SA_STUN_IMMUNE   = 15
+local SA_SNARE_IMMUNE  = 16   -- roots and snares
 local SA_FEAR_IMMUNE   = 17
 local SA_DISABLE_MELEE = 39   -- Mob::IsMeleeDisabled: the AI never swings (mob_ai.cpp melee block)
 
@@ -126,6 +128,10 @@ local function set_cc(npc, m)
         npc:SetSpecialAbility(SA_CHARM_IMMUNE, 1)
         npc:SetSpecialAbility(SA_STUN_IMMUNE, 1)
         npc:SetSpecialAbility(SA_FEAR_IMMUNE, 1)
+    end
+    if m.slow_snare_immune then
+        npc:SetSpecialAbility(SA_SLOW_IMMUNE, 1)
+        npc:SetSpecialAbility(SA_SNARE_IMMUNE, 1)
     end
 end
 

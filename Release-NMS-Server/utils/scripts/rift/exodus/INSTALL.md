@@ -97,13 +97,14 @@ another server, copy the same relative paths into that server's `lua_modules/` a
 | `quests/karnor/v62/1210210.lua`, `1210211.lua` | same path | Captain Veyr, Captain Orra |
 | `quests/karnor/v62/1210212.lua` ... `1210219.lua` | same path | Ashen Sentry, Jailer Vor, Ash Cantor, Signal Herald, Hollow Patrol, Huntmaster Iven, Oathguard, Wake Hound |
 | `quests/karnor/v62/1210220.lua`, `1210221.lua` | same path | Marshal Thane, Venril Sathir |
+| `quests/karnor/v62/spells/*.lua` (32 files) | same path | Evacuation spells do nothing to members of a run |
 | `sql/2026_12_14_01_exodus.sql` | not copied; applied to the database | Install SQL |
 | `sql/2026_12_14_01_exodus_undo.sql` | not copied; applied to the database | Undo SQL |
 | `deploy_exodus.sh` | not copied | Dev helper (see section 3) |
 | `SPEC.md`, `GM-TESTING.md`, `CONFIG-GUIDE.md`, `INSTALL.md` | not copied | Documentation |
 | `test/` (`run.py`, `mock_eq.lua`, `scenarios.lua`, `test_*.lua`, `README.md`) | not copied | Offline harness; not part of the install |
 
-The 20 files under `quests/karnor/v62/` (player.lua, the controller, 6 props, 11 fighters and Venril) are thin: each
+The 20 files directly under `quests/karnor/v62/` (player.lua, the controller, 6 props, 11 fighters and Venril) are thin: each
 forwards its events to `exodus_core`. One exists for every event NPC type the SQL creates except the Shade of the Seal (1210200),
 whose script is `quests/thevoida/1210200.lua`.
 

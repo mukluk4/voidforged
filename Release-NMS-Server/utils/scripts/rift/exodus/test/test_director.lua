@@ -1395,17 +1395,17 @@ test("vague: judgment is Thane levelling his blade; the marked member's icon; no
     W.tick(10)
     check(W.said_has("thane levels his blade at Marked."), "Thane's act")
     check(m.buffs[cfg.marks.judgment], "judgment's icon on the marked member")
-    check(W.pmarquee.Marked == nil, "no personal marquee")
+    check(tostring(W.pmarquee.Marked):find("judgment is upon you", 1, true), "on the marked member's screen")
     W.tick(5)
     check(not m.buffs[cfg.marks.judgment], "the icon fades once it has landed")
     vague_ok(all_lines(W), "judgment")
 end))
 
-test("vague: Venril stirs and descends with no section or seconds; Dominion tightens with no percent", vague(function()
+test("vague: Venril stirs, names the place and descends with no section or seconds; Dominion tightens with no percent", vague(function()
     local W = venril_world({ n = 6 })
     local a = new_client(W, 1, "Ann", -200, 1e9)
     W.t = W.R.started_at + ENTER("C") - 1; W.tick(1)
-    check(W.marquees[#W.marquees] == "Venril Sathir stirs.", "stirs: " .. tostring(W.marquees[#W.marquees]))
+    check(W.marquees[#W.marquees] == "Venril Sathir stirs. His gaze falls on the tower standards.", "stirs: " .. tostring(W.marquees[#W.marquees]))
     W.tick(20)
     check(W.said_has("Venril Sathir descends%.") , "descends")
     for _ = 1, 3 do a.hp = a.maxhp; W.tick(3) end
@@ -1414,6 +1414,15 @@ test("vague: Venril stirs and descends with no section or seconds; Dominion tigh
     check(lines[1] == "Venril Sathir is hunting.", "status: " .. tostring(lines[1]))
     vague_ok(all_lines(W), "Venril")
     vague_ok(lines, "status")
+end))
+
+test("vague: every section Venril can come for has a place of its own", vague(function()
+    local seen = {}
+    for i, s in ipairs(cfg.sections) do
+        check(type(s.place) == "string" and not seen[s.place] and s.place ~= cfg.venril.place.towers, "place " .. s.name)
+        seen[s.place or i] = true
+        vague_ok({ s.place or "" }, "place " .. s.name)
+    end
 end))
 
 test("vague: Iven's quarry and a hound's prey carry their icons while the mechanic lasts", vague(function()

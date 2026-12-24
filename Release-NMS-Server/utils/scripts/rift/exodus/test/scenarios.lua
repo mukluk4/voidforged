@@ -985,7 +985,14 @@ scenario("clean normal clear (6, on, reference set)", function()
     answer(responder, post, gesture)
     eqv(r.stage, "towers", "stage after the answer")
     check(st(W.door(cfg.spots.lock_door)).open, "lock door opened by the answer")
-    eqv(W.click_door(raid[3], cfg.spots.lock_door), 0, "lock door clickable after the oath")
+    check(W.door_shown_open(cfg.spots.lock_door), "the oath opens the tower door")
+    for i = 1, 3 do   -- (it swings shut on the clients; every later click opens it, never the engine's toggle)
+        W.swing_shut(cfg.spots.lock_door)
+        W.click_door(raid[i], cfg.spots.lock_door)
+        check(W.door_shown_open(cfg.spots.lock_door), "click " .. i .. " opens the tower door again")
+        W.click_door(raid[i], cfg.spots.lock_door)
+        check(W.door_shown_open(cfg.spots.lock_door), "a second click " .. i .. " does not shut it")
+    end
 
     -- towers: herald first, then two operators while the rest defend
     local ops = { raid[2], raid[3] }
@@ -1692,6 +1699,7 @@ scenario("gm toolkit: gm mode with plain players; permissions, size, pay off, sk
     eqv(R(), nil, "no run after reset")
     eqv(W.bucket("exo_state_" .. inst), nil, "state bucket cleared")
     eqv(W.bucket("exo_run_" .. inst), nil, "launch record cleared")
+    eqv(W.bucket("nozone_" .. inst), nil, "#zone works again")
     for _, c in ipairs(chars) do eqv(W.bucket("exo_active_" .. cid(c)), nil, "active cleared") end
     eqv(#npcs("venril") + #npcs("veyr"), 0, "despawned")
     check(st(bob).zoned_to and st(bob).zoned_to.zone_id == cfg.hub.zone_id, "the plain member is sent to the hub")
@@ -2008,6 +2016,7 @@ scenario("reused instance id: a new run there starts fresh (state cleared at the
     eqv(R().result, "escaped", "escaped")
     eqv(W.bucket("exo_state_" .. inst), nil, "no state left at the end")
     eqv(W.bucket("exo_run_" .. inst), nil, "no launch record left at the end")
+    eqv(W.bucket("nozone_" .. inst), nil, "#zone works again")
     for _, c in ipairs(chars) do eqv(W.bucket("exo_active_" .. cid(c)), nil, "no active bucket for " .. st(c).name) end
     -- the hub clears a stale state for the id it is given
     eq.set_data("exo_state_" .. inst, mid)
@@ -2553,6 +2562,7 @@ scenario("disconnects: linkdead, return, timeout, leader, withdraw, claims", fun
     step(30)
     W.enter_zone(leader)
     eqv(r.roster[cid(leader)].status, "active", "leader back")
+    check(last_text(leader, "To give up the escape at any time"), "told how to withdraw")
     local pad = cfg.rally[r.rally].spot
     check(st(leader).x == pad[1] and st(leader).y == pad[2], "back at the rally pad")
     -- one stays out 91 s: retired
@@ -5259,6 +5269,180 @@ for _, case in ipairs({ { 36 }, { 72 }, { 36, true }, { 72, true } }) do
         eqv(#spare_lines("max_to=2147483647"), 0, "no raise held at 2^31-1")
     end)
 end
+
+scenario("tower door: opens on a click after a gm jump past the lock and after a reload", function()
+    setup{ mode = "test", tweak = no_venril }
+    local me = make_chars(1, { gm = true })[1]
+    launch({ me }, { solo = true })
+    seal(me)
+    gm(me, "dps 40000")
+    check(W.click_door(me, cfg.spots.lock_door) ~= 0 and not W.door_shown_open(cfg.spots.lock_door), "shut before the lock")
+    gm(me, "stage lock")
+    check(not W.door_shown_open(cfg.spots.lock_door), "a jump to the lock leaves it shut")
+    gm(me, "skip")
+    check(R().stage == "towers" and W.door_shown_open(cfg.spots.lock_door), "skipping the lock opens it, no click")
+    W.swing_shut(cfg.spots.lock_door)
+    gm(me, "skip")
+    check(R().stage == "winch" and not W.door_shown_open(cfg.spots.lock_door), "a later skip leaves it alone")
+    W.click_door(me, cfg.spots.lock_door)
+    check(W.door_shown_open(cfg.spots.lock_door), "opens on a click after the jump")
+    W.swing_shut(cfg.spots.lock_door)
+    W.reload_quests()
+    step(2)
+    W.click_door(me, cfg.spots.lock_door)
+    check(W.door_shown_open(cfg.spots.lock_door), "opens after a reload")
+end)
+
+-- What c is told from now on that belongs to the event, one entry per line
+local function told_by(c, fn)
+    local before = #texts(c, "")
+    fn()
+    local all, out = texts(c, ""), {}
+    for i = before + 1, #all do out[#out + 1] = all[i] end
+    return out
+end
+local function holding(list, pat)
+    local n = 0
+    for _, t in ipairs(list) do if t:find(pat) then n = n + 1 end end
+    return n
+end
+
+scenario("live wording: an escaped herald is one line (and one more for Iven or the Oathguard)", function()
+    setup{ mode = "test", hints = "vague", tweak = no_venril }
+    local me = make_chars(1, { gm = true })[1]
+    launch({ me }, { solo = true })
+    seal(me)
+    gm(me, "dps 40000"); gm(me, "stage towers")
+    local ABOUT = "[Hh]erald escapes|Hollow Patrol|more alert|castle stirs|castle is roused|castle is alert|Huntmaster Iven takes|Oathguard"
+    local function about(list)
+        local out = {}
+        for _, t in ipairs(list) do
+            for p in ABOUT:gmatch("[^|]+") do if t:find(p) then out[#out + 1] = t break end end
+        end
+        return out
+    end
+    for i, want in ipairs({ 1, 2, 2 }) do   -- alarm 25 (a patrol), 50 (Iven), 75 (the Oathguard)
+        if i == 2 then gm(me, "stage winch") elseif i == 3 then gm(me, "stage gate") end
+        local got = about(told_by(me, function()
+            for _ = 1, cfg.herald.seconds + 3 do me:SetHP(me:GetMaxHP()) step(1) end
+        end))
+        eqv(#got, want, "herald " .. i .. ": " .. table.concat(got, " / "))
+        check(got[1] and got[1]:find("The herald escapes, and Hollow Patrols answer its horn!", 1, true), "the herald first")
+    end
+end)
+
+scenario("live wording: a pike is one line for the raid, with no count; each torn order is told once", function()
+    setup{ mode = "test", hints = "vague", tweak = no_venril }
+    local me, other = unpack(make_chars(2, { gm = true }))
+    launch({ me, other }, {})
+    seal(me)
+    gm(me, "dps 40000")
+    gm(me, "kill") step(2)
+    for _ = 1, 40 do if R().stage == "lock" then break end gm(me, "kill") step(1) end
+    eqv(R().stage, "lock", "both captains down")
+    eqv(count_texts(me, "You hold the ") + count_texts(other, "You hold the "), 2, "two orders, told once each")
+    gm(me, "stage winch")
+    W.move(me, cfg.spots.winch[1], cfg.spots.winch[2], cfg.spots.winch[3])
+    local list = told_by(other, function()
+        W.say(me, "exo pikes")
+        for _ = 1, 15 do step(1) end
+    end)
+    eqv(holding(list, "pike"), 1, "one line")
+    eqv(holding(list, "^A pike comes loose%.$"), 1, "no count")
+end)
+
+scenario("quitting: quit, withdraw, exit and leave all offer the way out; at the exit, exit takes the Way Out", function()
+    setup{ mode = "test", tweak = no_venril }
+    local me = make_chars(1, { gm = true })[1]
+    launch({ me }, { solo = true })
+    seal(me)
+    for _, w in ipairs({ "quit", "withdraw", "exit", "leave" }) do
+        local list = told_by(me, function() W.say(me, "exo " .. w) end)
+        eqv(holding(list, "Withdraw from the escape%?"), 1, "exo " .. w .. " asks")
+        eqv(R().roster[cid(me)].status, "active", "exo " .. w .. " only asks")
+    end
+    gm(me, "dps 40000"); gm(me, "stage exit")
+    W.move(me, cfg.spots.exit[1], cfg.spots.exit[2], cfg.spots.exit[3])
+    W.say(me, "exo exit")
+    check(last_text(me, "steps through the Way Out"), "exo exit at the exit")
+end)
+
+scenario("evacuation spells: nothing in a run, normal once it is over or for someone who withdrew", function()
+    setup{ mode = "on", tweak = no_venril }
+    local raid = launch(make_chars(6))
+    seal(raid[1])
+    local function lands(c, id)
+        return assert(loadfile(EXO .. "/quests/karnor/v62/spells/" .. id .. ".lua"))() or event_spell_effect({ target = c, spell_id = id })
+    end
+    -- every evacuation a player can cast, as spell, item or ability
+    for _, id in ipairs({ 602, 603, 604, 605, 606, 607, 608, 609, 610, 611, 1566, 1567, 1626, 1627, 1628, 1736, 1737, 1738,
+        1739, 2183, 2184, 2558, 2771, 3244, 3921, 8149, 16815, 16839, 27422, 40405, 40406, 40407 }) do
+        eqv(lands(raid[1], id), 1, "spell " .. id .. " does not take hold")
+    end
+    check(last_text(raid[1], "the spell finds no way out"), "told why")
+    R().roster[cid(raid[2])].status = "retired"
+    eqv(lands(raid[2], 1628), 0, "someone who withdrew may leave")
+    core().fail("everyone fell")
+    eqv(lands(raid[1], 1628), 0, "normal once the run is over")
+end)
+
+scenario("#zone: off in the run's instance from launch until the run ends or is reset", function()
+    for _, how in ipairs({ "end failed", "reset" }) do
+        setup{ mode = "test", tweak = no_venril }
+        local me = make_chars(1, { gm = true })[1]
+        launch({ me }, { solo = true })
+        local key = "nozone_" .. R().instance_id
+        eqv(W.bucket(key), "1", "off before the seal")
+        check(last_text(me, "To give up the escape at any time"), "told how to withdraw on arrival")
+        seal(me)
+        eqv(W.bucket(key), "1", "off in the run")
+        gm(me, how)
+        eqv(W.bucket(key), nil, "back on after " .. how)
+    end
+end)
+
+scenario("tower door: a gm jump right past the lock opens it", function()
+    setup{ mode = "test", tweak = no_venril }
+    local me = make_chars(1, { gm = true })[1]
+    launch({ me }, { solo = true })
+    seal(me)
+    gm(me, "dps 40000")
+    gm(me, "goto gate")
+    check(R().stage == "gate" and W.door_shown_open(cfg.spots.lock_door), "open after captains to gate")
+end)
+
+scenario("the Dreadlands gate: shut until the exit opens, then walking out is an escape, paid like the Way Out", function()
+    setup{ mode = "on", tweak = ref_tweak(20000, no_venril) }
+    local chars = make_chars(6)
+    launch(chars)
+    local r = R()
+    local line = { 402, -82, 5 }
+    local function cross(c, zone) place(c, line) return W.try_zone(c, zone or 86) end
+    check(not autopilot{ stop = function(x) return x.stage == "gate" end }, "at the gate")
+    check(cross(chars[1]) == -1 and in_zone(chars[1]), "the line is shut before the exit")
+    place(chars[1], cfg.spots.gate or cfg.spots.exit)
+    check(not autopilot{ stop = function(x) return x.stage == "exit" end }, "at the exit")
+    -- gating elsewhere, or a port to the Dreadlands from deep in the castle, is still refused
+    check(cross(chars[1], 202) == -1 and not r.roster[cid(chars[1])].escaped, "another zone is refused")
+    place(chars[1], cfg.spots.arrive)
+    check(W.try_zone(chars[1], 86) == -1 and not r.roster[cid(chars[1])].escaped, "a port from the chamber is refused")
+    for i = 1, 4 do
+        eqv(cross(chars[i]), 0, "walks out " .. i)
+        local m = r.roster[cid(chars[i])]
+        check(m.escaped and m.status == "active", "counted as out " .. i)
+        eqv(st(chars[i]).zoned_to.zone_id, 86, "lands in the Dreadlands " .. i)
+        step(1)
+        eqv(m.status, "active", "not made linkdead " .. i)
+    end
+    place(chars[5], cfg.spots.exit)
+    W.say(chars[5], "exo leave")
+    check(r.roster[cid(chars[5])].escaped and not r.over, "the Way Out still works beside it")
+    eqv(cross(chars[6]), 0, "the last one walks out")
+    check(r.over and r.result == "escaped", "the run ends as an escape")
+    local paid = marks(chars[6])
+    check(paid > 0, "the last one is paid in person: " .. paid)
+    for i = 1, 5 do eqv(owed(chars[i]), paid, "same pay waiting " .. i) end
+end)
 
 -- ============================================================================ runner
 local only = {}

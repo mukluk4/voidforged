@@ -260,6 +260,8 @@ local function send_fragment(exo, R, key, M)
     local id = r.readers[key]
     local m = id and (M or member_map(exo))[id]
     if m and m.client then
+        r.told = r.told or {}
+        r.told[key] = id
         exo.msg(m.client, C_INFO, "You hold the " .. FRAGMENT_LABEL[key] .. " torn order: " .. fragment_text(r, key))
     end
 end
@@ -344,7 +346,9 @@ local function near_post(exo, client)
     return false
 end
 
-local function open_lock_door(exo, client)
+-- Also on every later click of the door (core on_click_door): clients swing it shut by themselves after ~10 s, and
+-- the engine's own click on a door it holds open only sends "close", so nobody could open it again
+function stages.open_lock_door(exo, client)
     local door = eq.get_entity_list():FindDoor(exo.cfg.spots.lock_door)
     if door and door.valid then
         door:SetDisableTimer(true)   -- stays open
@@ -390,8 +394,10 @@ local function enter_lock(exo, R, now)
     text.send(exo, "oath_wake", { oath = r.oath })
     text.send(exo, "oath_readers")
     local M = member_map(exo)
-    send_fragment(exo, R, "a", M)
-    send_fragment(exo, R, "b", M)
+    -- (a carrier told when the captain fell is not told again: exo status repeats it)
+    for _, key in ipairs({ "a", "b" }) do
+        if not (r.told and r.told[key] == r.readers[key]) then send_fragment(exo, R, key, M) end
+    end
 end
 
 local function answer_grid(exo, r)
@@ -451,7 +457,7 @@ local function say_answer(exo, R, client, w, now)
     r.solved = true
     exo.tell_all(C_INFO, said .. " Far down the passage east of the chamber, the lock on the tower door turns: the way to the towers is open.")
     exo.log("oath_right", { char = id, wrong = r.wrong or 0, guided = R.flags and R.flags.guided and 1 or 0 })
-    open_lock_door(exo, client)
+    stages.open_lock_door(exo, client)
     advance(exo, "lock", "towers")
 end
 
@@ -724,6 +730,20 @@ local function channel_refusal(exo, R, id, side)
     return nil
 end
 
+-- Whether a held side fills now: one member may hold both, the other side is held or full, or was held within the
+-- partner window
+local function has_partner(exo, R, side, now)
+    local T, o = R.towers, OTHER[side]
+    local sync, solo = tower_rules(exo, R)
+    local held_at = T.held_at and T.held_at[o]
+    return solo or T.ch[o] ~= nil or (T.fill and T.fill[o] or 0) >= hold_need(exo) or (held_at ~= nil and now - held_at <= sync)
+end
+
+local function tell_holder(exo, R, side, client, alone)
+    text.send(exo, alone and "channel_alone" or "channel_me",
+        { side = side, pct = pct(R.towers.fill and R.towers.fill[side] or 0, hold_need(exo)) }, { to = client })
+end
+
 local function say_channel(exo, R, client, side, now)
     if R.stage ~= "towers" then exo.msg(client, C_BAD, "The standards are not part of this stage.") return end
     local T = R.towers
@@ -738,7 +758,15 @@ local function say_channel(exo, R, client, side, now)
     local refuse = channel_refusal(exo, R, id, side)
     if refuse then exo.msg(client, C_BAD, refuse) return end
     T.ch[side] = new_hold(client, id, now)
-    text.send(exo, "channel_me", { side = side, pct = pct(T.fill and T.fill[side] or 0, hold_need(exo)) }, { to = client })
+    T.ch[side].alone = not has_partner(exo, R, side, now) or nil
+    tell_holder(exo, R, side, client, T.ch[side].alone)
+    -- the twin's holder was told their flame will not grow: now it does
+    local twin = T.ch[OTHER[side]]
+    if twin and twin.alone then
+        twin.alone = nil
+        local m = member_map(exo)[twin.char_id]
+        if m and m.client then tell_holder(exo, R, OTHER[side], m.client) end
+    end
     text.send(exo, "channel_start", { who = name_of(R, id), side = side })
     exo.log("channel_start", { side = side, char = id })
 end
@@ -885,7 +913,7 @@ local function say_winch(exo, R, client, now)
     end
     W.seg = new_hold(client, id, now)
     text.send(exo, "winch_me", { secs = math.floor(cfg.winch.segment_seconds * time_scale(exo) + 0.5) }, { to = client })
-    exo.tell_all(C_INFO, name_of(R, id) .. " works a pike loose.")
+    text.send(exo, "winch_works", { who = name_of(R, id) })
 end
 
 local function say_lever(exo, R, client, now)
@@ -1051,24 +1079,25 @@ local function settle_exit(exo, R, why)
 end
 stages.settle_exit = settle_exit
 
--- exo leave / a hail of the Way Out
-function stages.leave(exo, R, client, now)
+-- exo leave / a hail of the Way Out. on_foot: they are crossing the Dreadlands zone line themselves (core on_zone),
+-- which counts the same; the engine moves them, not us
+function stages.leave(exo, R, client, now, on_foot)
     local cfg = exo.cfg
     if R.stage ~= "exit" or not R.exit or R.exit.done then exo.msg(client, C_BAD, "There is no way out yet.") return end
     local id, why = actor(exo, R, client)
     if not id then exo.msg(client, C_BAD, why) return end
     local m = R.roster[id]
     if m.escaped then return end
-    if not exo.near(client, cfg.spots.exit, cfg.exit.radius) then exo.msg(client, C_BAD, "Too far: stand by the Way Out.") return end
+    if not on_foot and not exo.near(client, cfg.spots.exit, cfg.exit.radius) then exo.msg(client, C_BAD, "Too far: stand by the Way Out.") return end
     if R.deadline and now >= R.deadline then return end   -- (the clock wins)
     m.escaped = now
     R.exit.out = R.exit.out or {}
     R.exit.out[#R.exit.out + 1] = id
     exo.log("escaped", { who = m.name, n = out_count(R) })
-    text.send(exo, "way_escaped", { who = m.name })
+    text.send(exo, on_foot and "gate_escaped" or "way_escaped", { who = m.name })
     -- (the last one out settles the run first, so they are paid and titled in person like before; then out)
     if not anyone_left(exo, R) then settle_exit(exo, R, "all_out") end
-    exo.send_out(client)
+    exo.send_out(client, on_foot)
 end
 
 local function tick_exit(exo, R, now)
@@ -1110,14 +1139,18 @@ local function usable(exo, R, client, now)
     if s == "lock" and R.riddle and not R.riddle.solved then
         local r = R.riddle
         local locked = r.lockout_until and now < r.lockout_until
-        if responder_ok(R, id) and not locked and near_post(exo, client) then
+        -- (the hint and guide links are offered at the posts too, not only in exo status)
+        local at_post = near_post(exo, client)
+        if at_post and not responder_ok(R, id) then
+            out[#out + 1] = { key = "reader", prop = true, lines = { text.line(cfg, "oath_reader_post") } }
+        elseif at_post and not locked then
             out[#out + 1] = { key = "posts", prop = true, lines = answer_grid(exo, r) }
         end
         if now >= r.open_at + cfg.lock.hint_seconds then
-            out[#out + 1] = { key = "hint", lines = { "Free hint: " .. link(exo, "exo hint", "hint") } }
+            out[#out + 1] = { key = "hint", prop = at_post, lines = { "Free hint: " .. link(exo, "exo hint", "hint") } }
         end
         if now >= r.open_at + cfg.lock.guided_seconds and not R.flags.guided then
-            out[#out + 1] = { key = "guide", lines = { "Guided answer (caps the rating at Silver): " ..
+            out[#out + 1] = { key = "guide", prop = at_post, lines = { "Guided answer (caps the rating at Silver): " ..
                 link(exo, "exo guide", "guide") } }
         end
     elseif s == "towers" and R.towers then
@@ -1287,6 +1320,14 @@ function stages.on_npc_death(exo, R, info, npc)
             give_fragment(exo, R, "b", ranked, r.readers.a, "Captain Orra")
             exo.set_stage("lock")
         end
+    elseif s == "towers" and info.kind == "vor" and R.towers and not R.towers.passed then
+        -- the standards nobody holds and that do not burn yet (all held or lit: nothing to say)
+        local T, cold = R.towers, {}
+        for _, side in ipairs(SIDES) do
+            if not (T.ch and T.ch[side]) and (T.fill and T.fill[side] or 0) < hold_need(exo) then cold[#cold + 1] = side end
+        end
+        if #cold == 2 then text.send(exo, "towers_vor_first")
+        elseif #cold == 1 then text.send(exo, "towers_vor_first_one", { side = cold[1] }) end
     elseif s == "gate" and info.kind == "thane" then
         text.send(exo, "thane_falls")
         advance(exo, "thane", "exit")
@@ -1310,7 +1351,7 @@ function stages.on_say(exo, R, client, msg)
         else say_winch(exo, R, client, now) end
     elseif cmd == "ring" or cmd == "break" or cmd == "lever" then say_lever(exo, R, client, now)
     elseif cmd == "confirm" then say_confirm(exo, R, client, now)
-    elseif cmd == "leave" then stages.leave(exo, R, client, now)
+    elseif cmd == "leave" or cmd == "exit" then stages.leave(exo, R, client, now)
     else return false end
     return true
 end

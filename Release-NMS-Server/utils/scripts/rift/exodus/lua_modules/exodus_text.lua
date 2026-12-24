@@ -22,7 +22,9 @@ text.T = {
     -- ------------------------------------------------------------------ heralds and alarm
     herald_start   = { x = { "marquee", "A Signal Herald breaks for the {lane} lane! Kill it within {secs} seconds." },
                        v = { "all", "A herald breaks for the signal post!" } },
-    herald_escaped = { s = { "all", "The herald escapes and raises the alarm!" } },
+    -- (vague: this one line also stands for the patrols it brings, the alarm it adds and a patrol sent at that moment)
+    herald_escaped = { x = { "all", "The herald escapes and raises the alarm!" },
+                       v = { "all", "The herald escapes, and Hollow Patrols answer its horn!" } },
     herald_killed  = { s = { "all15", "The herald falls before it can raise the alarm." } },
     herald_post    = { x = { "all", "The herald reaches the signal post: kill it in {secs} seconds!" },
                        v = { "emote", "reaches the signal post and raises its horn." } },
@@ -31,7 +33,7 @@ text.T = {
     patrol_answers = { x = { "marquee", "A Hollow Patrol answers the alarm!" }, v = { "all", "A Hollow Patrol answers the alarm!" } },
     iven_hunts     = { x = { "marquee", "Huntmaster Iven takes up the hunt!" }, v = { "all", "Huntmaster Iven takes up the hunt!" } },
     reinforce      = { x = { "marquee", "The herald's signal brings {n} Hollow Patrol{plural}!" },
-                       v = { "all", "The herald's signal is answered: Hollow Patrols come running!" } },
+                       v = { "none", "" } },
     oathguard      = { x = { "marquee", "An Oathguard takes its place beside Marshal Thane!" }, v = { "all", "An Oathguard takes its place beside Marshal Thane!" } },
     alarm_rises    = { x = { "all", "The castle's alarm rises to {n}{reason}." },
                        v = { "all", "The castle grows more alert." } },
@@ -76,7 +78,7 @@ text.T = {
                        v = { "emote", "levels his blade at {who}." } },
     judgment_mequee = { x = { "mequee", "Stand with your friends!" }, v = { "none", "" } },
     judgment_me    = { x = { "me", "Judgment falls on YOU in {secs} seconds! Alone it kills: stand within {radius} of a friend." },
-                       v = { "me", "Marshal Thane's judgment is upon you." } },
+                       v = { "mequee", "Marshal Thane's judgment is upon you." } },
     judgment_alone = { s = { "all", "Judgment falls on {who}, alone!" } },
     judgment_falls = { s = { "all", "Judgment falls on {names}!" } },
     shockwave_warn = { x = { "marquee", "{npc} raises the gate's iron: get {radius} paces from him!" },
@@ -103,7 +105,7 @@ text.T = {
     venril_hounds  = { x = { "marquee", "Venril Sathir looses his Wake Hounds in section {section}!" },
                        v = { "emote", "looses his Wake Hounds." } },
     venril_warn    = { x = { "marquee", "Venril Sathir stirs: he comes for section {section} in {secs} seconds!" },
-                       v = { "marquee", "Venril Sathir stirs." } },
+                       v = { "marquee", "Venril Sathir stirs. His gaze falls on {place}." } },
     venril_empty   = { x = { "all15", "Venril Sathir finds the section empty and withdraws to watch." },
                        v = { "all15", "Venril Sathir withdraws." } },
     venril_descend = { x = { "marquee", "Venril Sathir descends on section {section}: leave it or die!" },
@@ -131,7 +133,8 @@ text.T = {
     -- ------------------------------------------------------------------ stages
     oath_wake      = { s = { "all15", "The oath posts wake. The oath: {oath}" } },
     oath_readers   = { x = { "all15", "Readers, share your torn orders; one other member answers at a post (exo status)." },
-                       v = { "none", "" } },
+                       v = { "all15", "One order names who stands at each post, the other whose crest hangs there." } },
+    oath_reader_post = { s = { "line", "Those who carry the orders may not answer for them." } },
     towers_enter   = { x = { "all15", "Hold both tower standards together: one member at each (exo channel west / east), {secs} seconds of holding each, and bring down Jailer Vor." },
                        v = { "all15", "Two cold standards stand on the tower floor. Jailer Vor keeps the yard." } },
     towers_wave    = { s = { "all", "Sentries pour onto the tower floor!" } },
@@ -140,9 +143,17 @@ text.T = {
     channel_start  = { s = { "all15", "{who} begins channelling the {side} standard." } },
     channel_me     = { x = { "me15", "Hold still and unharmed: the {side} standard fills while both are held ({pct} percent now)." },
                        v = { "me15", "The {side} standard's flame answers you." } },
+    -- (a holder whose twin standard is not held: nothing fills yet)
+    channel_alone  = { x = { "me15", "Hold still and unharmed: the {side} standard fills while both are held ({pct} percent now)." },
+                       v = { "me15", "The flame leans toward its cold twin and will not grow." } },
     standard_done  = { s = { "all15", "The {side} standard blazes, lit by {who}; it burns on its own now." } },
     towers_need_vor = { x = { "all", "Both standards blaze and stay lit without their holders: bring down Jailer Vor to open the way." },
                        v = { "all", "Both standards blaze, steady now without a hand on them; only Jailer Vor still keeps the yard." } },
+    -- (Vor dead first, no hand on the standards still to light)
+    towers_vor_first = { x = { "all", "Jailer Vor is down. Both standards must still be held together: one member at each (exo channel west / east)." },
+                       v = { "all", "Jailer Vor is gone, but the standards still stand cold." } },
+    towers_vor_first_one = { x = { "all", "Jailer Vor is down. The {side} standard must still be held (exo channel {side})." },
+                       v = { "all", "Jailer Vor is gone, but the {side} standard still stands cold." } },
     bell_tolls     = { x = { "all15", "A bell tolls: {beats}. {rule} Answer by a standard within {secs} seconds:" },
                        v = { "all15", "A bell tolls: {beats}. {rule}" } },
     -- the gate pikes (internal stage "winch") and the warding ring (internal kind "lever"), build 8: twelve pikes
@@ -152,10 +163,11 @@ text.T = {
     winch_wound    = { x = { "all15", "Every pike is loose but the last, held by Venril's ward: break the Warding Ring at the far end of the bridge, then draw the last pike." },
                        v = { "all15", "Every pike is loose but the last. At the far end of the bridge, a red ring hums." } },
     winch_enter    = { x = { "all15", "Work the gate pikes loose: {n}/{max}. Stand by them and say exo pikes." },
-                       v = { "all15", "Twelve pikes bar the gate chain; {n} are loose." } },
+                       v = { "all15", "Twelve pikes bar the gate chain." } },
     winch_slips    = { x = { "all", "The pike slips back: {who} {why}. That pike is lost." },
                        v = { "all", "A pike slips back into its socket." } },
-    winch_turns    = { s = { "all15", "A pike comes loose: {n}/{max}." } },
+    winch_works    = { x = { "all15", "{who} works a pike loose." }, v = { "none", "" } },
+    winch_turns    = { x = { "all15", "A pike comes loose: {n}/{max}." }, v = { "all15", "A pike comes loose." } },
     lever_back     = { x = { "all", "The ring knits whole again: nobody drew the last pike. Break it again." },
                        v = { "all", "The Warding Ring knits whole again." } },
     winch_jammed   = { x = { "me", "The pikes are jammed: clear the sentries off the pikes first." },
@@ -166,8 +178,9 @@ text.T = {
                        v = { "all15", "{who} breaks the Warding Ring. The last pike shudders." } },
     -- the way out (build 8)
     way_open       = { x = { "all15", "The Way Out opens beyond the gate: hail it (or say exo leave beside it) to escape. It closes in {secs} seconds." },
-                       v = { "emote", "opens beyond the Dreadlands gate." } },
+                       v = { "marquee", "The Way Out opens beyond the Dreadlands gate. It will not hold for long." } },
     way_escaped    = { s = { "all15", "{who} steps through the Way Out." } },
+    gate_escaped   = { s = { "all15", "{who} walks free through the Dreadlands gate." } },
     way_closing    = { x = { "all", "The Way Out closes in {secs} seconds!" },
                        v = { "all", "The Way Out wavers." } },
     way_left       = { s = { "all", "The Way Out closes. Left behind: {names}." } },
@@ -207,7 +220,7 @@ function text.mode(cfg)
 end
 
 local function fill(s, f)
-    return (s:gsub("{(%w+)}", function(k)
+    return (s:gsub("{([%w_]+)}", function(k)
         local v = f and f[k]
         if v == nil then return "" end
         return tostring(v)

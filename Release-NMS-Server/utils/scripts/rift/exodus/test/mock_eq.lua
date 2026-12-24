@@ -758,9 +758,18 @@ function W.click_door(c, door_id)
     local e, d = W.state(c), doors_by_id[door_id]
     if not d then fail("W.click_door: no door " .. tostring(door_id), 2) end
     local r = fire_player(e, "event_click_door", { door = as(d, "door") })
-    if event_int(r) == 0 then d.open = not d.open end
+    if event_int(r) == 0 then
+        -- doors.cpp HandleClick: a click on a door the server holds open sends "close" to every client; with the
+        -- close timer disabled the server still counts it as open
+        d.shown = not d.open
+        if not (d.open and d.disable_timer) then d.open = not d.open end
+    end
     return r
 end
+
+-- What the players see: clients swing a door shut by themselves ~10 s after it opens, whatever the server holds
+function W.swing_shut(door_id) doors_by_id[door_id].shown = false end
+function W.door_shown_open(door_id) return doors_by_id[door_id].shown == true end
 
 -- Fires event_zone; a negative return cancels, else the client leaves for zone_id
 function W.try_zone(c, zone_id, instance_id, instance_version)
@@ -1151,7 +1160,7 @@ def("door", "GetX", { "" }, function(e) return e.x end)
 def("door", "GetY", { "" }, function(e) return e.y end)
 def("door", "GetZ", { "" }, function(e) return e.z end)
 def("door", "GetHeading", { "" }, function(e) return e.h end)
-def("door", "ForceOpen", { "m", "m,b" }, function(e, who) e.open = true e.opened_by[#e.opened_by + 1] = ent_of(who) and ent_of(who).name end)
+def("door", "ForceOpen", { "m", "m,b" }, function(e, who) e.open = true e.shown = true e.opened_by[#e.opened_by + 1] = ent_of(who) and ent_of(who).name end)
 def("door", "ForceClose", { "m", "m,b" }, function(e) e.open = false end)
 def("door", "SetDisableTimer", { "b" }, function(e, on) e.disable_timer = on end)   -- true: stays open
 def("door", "GetDisableTimer", { "" }, function(e) return e.disable_timer == true end)

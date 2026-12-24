@@ -98,7 +98,7 @@ state, riddle, report, stats, help and pay mark the run assisted. Knobs reset wi
 | `exo gm clock <s>` | `exo gm clock 600` | Sets the seconds left. |
 | `exo gm alarm <n>` | `exo gm alarm 30` | Sets the alarm level. |
 | `exo gm dps <n>` | `exo gm dps 40000` | Locks the damage sample. Needed before `goto` past the captains. |
-| `exo gm skip` | `exo gm skip` | Completes the current stage: its checkpoint banks and the next stage starts. At the exit, the escape succeeds. |
+| `exo gm skip` | `exo gm skip` | Completes the current stage: its checkpoint banks and the next stage starts. Skipping the lock opens the tower door. At the exit, the escape succeeds. |
 | `exo gm goto <stage>` | `exo gm goto winch` | Jumps forward to captains, lock, towers, winch, gate or exit. Stages in between are granted. Same as `exo gm stage`. |
 | `exo gm cast <ability> [name]` | `exo gm cast brand Bob` | Casts one ability now: cinder, frost, chant, brand, mark, fixate, judgment, shockwave, laststand, dominion or enrage. Abilities with a warning land after it. With no name, it picks a random living member. |
 | `exo gm kill` | `exo gm kill` | Kills every event fighter. |

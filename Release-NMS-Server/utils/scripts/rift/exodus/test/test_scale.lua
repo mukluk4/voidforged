@@ -143,6 +143,7 @@ test("apply before D starts the sample on Veyr only", function()
     eq_(#R.sample.bins, 4)
     eq_(R.sample.opened_at, nil)
     eq_(veyr.abilities[13], 1, "hard cc immune")
+    eq_(veyr.abilities[12], 1, "slow immune from the start"); eq_(veyr.abilities[16], 1, "root and snare immune")
     local s = fake_npc(51)
     scale.apply(exo, R, s, "sentry")
     eq_(s.stats.max_hp, "1000", "sentry untouched before D")
@@ -266,6 +267,19 @@ test("apply after D: hp, hit band, heroic mult, delay", function()
     scale.apply(exo, R, s, "sentry")
     eq_(s.stats.min_hit, "46000"); eq_(s.stats.max_hit, "80500")   -- trash 4-7 percent x 1.15
     eq_(s.abilities[15], nil, "sentry not cc immune")
+end)
+
+test("apply: the five bosses are immune to slows, roots and snares; the rest are not", function()
+    local exo = fake_exo({})
+    local R = fake_R(); R.D = 1e6; R.H = 50000
+    local boss = { veyr = true, orra = true, vor = true, iven = true, thane = true }
+    local id = 80
+    for kind in pairs(cfg.mobs) do
+        local n = fake_npc(id); id = id + 1
+        scale.apply(exo, R, n, kind)
+        eq_(n.abilities[12], boss[kind] and 1 or nil, kind .. " slow")
+        eq_(n.abilities[16], boss[kind] and 1 or nil, kind .. " root and snare")
+    end
 end)
 
 test("apply: herald never melees; props untouched", function()

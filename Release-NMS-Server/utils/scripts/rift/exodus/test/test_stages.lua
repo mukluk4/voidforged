@@ -325,6 +325,26 @@ test("lock: hint and guide timing, Silver flag", function()
     check(g, string.find(table.concat(lines, "\n"), "exo answer 1 bow " .. r.nonce, 1, true), "nonce in link")
 end)
 
+test("lock: the posts offer the hint and guide links; a reader there is told why they cannot answer", function()
+    to_lock(3)
+    local g = "post prompts"
+    local r = W.R.riddle
+    local A, C = W.clients[1], W.clients[3]
+    local function heard(c, s) return string.find(table.concat(W.msgs[c.id], "\n"), s, 1, true) ~= nil end
+    move(A, cfg.spots.posts[1]) move(C, cfg.spots.arrive, 200)
+    tick()
+    stages.prompts(W.exo, W.R, W.t)
+    check(g, heard(A, "Those who carry the orders may not answer for them."), "the reader is told")
+    check(g, not heard(A, "exo answer"), "the reader gets no answer links")
+    W.t = r.open_at + cfg.lock.guided_seconds
+    stages.prompts(W.exo, W.R, W.t)
+    check(g, heard(A, "exo hint") and heard(A, "exo guide"), "hint and guide at the post")
+    check(g, not heard(C, "exo hint"), "nothing is sent to someone away from the posts")
+    move(C, cfg.spots.posts[2])
+    stages.prompts(W.exo, W.R, W.t)
+    check(g, heard(C, "exo answer") and heard(C, "exo hint"), "answerer: grid and hint")
+end)
+
 test("lock: reader linkdead hands fragment on", function()
     to_lock(4)
     W.R.roster[2].status = "linkdead"
@@ -748,6 +768,58 @@ test("winch: a solo never gets a winch wave (nobody free beside the turner); a d
 end)
 
 -- ---------------------------------------------------------------------------- the live (vague) wording
+test("vague: a lone standard holder hears the flame will not grow, and nothing fills; the oath's orders are named", function()
+    cfg.text.hints = "vague"
+    to_towers(2)
+    local A, B = W.clients[1], W.clients[2]
+    say(A, "exo channel west")
+    check("lone", last(A) == "The flame leans toward its cold twin and will not grow.", "alone: " .. last(A))
+    tick(5)
+    eqv("lone", W.R.towers.fill.west, 0, "and it does not")
+    local nA = #W.msgs[A.id]
+    say(B, "exo channel east")
+    check("lone", last(A) == "The west standard's flame answers you.", "joined: " .. last(A))
+    eqv("lone", #W.msgs[A.id] - nA, 1, "told once")
+    check("lone", last(B) == "The east standard's flame answers you.", "the second never hears the lone line: " .. last(B))
+    tick(2)
+    check("lone", W.R.towers.fill.west > 0 and W.R.towers.fill.east > 0, "both fill")
+    to_lock(3)
+    check("oath", told("One order names who stands at each post, the other whose crest hangs there."), "the orders' subjects")
+    cfg.text.hints = "explicit"
+end)
+
+test("vague: Vor killed first names the cold standards; none when both are held or lit", function()
+    cfg.text.hints = "vague"
+    local both, line = "Jailer Vor is gone, but the standards still stand cold.", "Jailer Vor is gone"
+    to_towers(2)
+    kill_vor()
+    check("vor", told(both), "both cold")
+    to_towers(2)
+    say(W.clients[1], "exo channel west")
+    kill_vor()
+    check("vor", told("Jailer Vor is gone, but the east standard still stands cold."), "one held: only the other named")
+    to_towers(2)
+    say(W.clients[1], "exo channel west")
+    say(W.clients[2], "exo channel east")
+    kill_vor()
+    check("vor", not told(line), "both held: nothing to say")
+    to_towers(2)
+    W.R.towers.fill = { west = NEED, east = NEED }
+    kill_vor()
+    check("vor", not told(line), "both lit: nothing to say")
+    cfg.text.hints = "explicit"
+end)
+
+test("text: every placeholder of every line is filled, names with an underscore too", function()
+    local text = require("exodus_text")
+    eqv("fill", text.fill("west {west_word}, {n}/{max}", { west_word = "cold", n = 1, max = 2 }), "west cold, 1/2", "underscore")
+    for key, e in pairs(text.T) do
+        for _, p in pairs(e) do
+            check("fill", not text.fill(p[2], {}):find("[{}]"), "raw braces left in " .. key)
+        end
+    end
+end)
+
 test("vague: a broken hold gutters; the tower floor and the jammed winch tell, never instruct", function()
     cfg.text.hints = "vague"
     to_towers(2)
@@ -756,7 +828,8 @@ test("vague: a broken hold gutters; the tower floor and the jammed winch tell, n
     check("vague", not told("exo channel"), "no command named")
     say(A, "exo channel west")
     say(B, "exo channel east")
-    check("vague", string.find(last(A), "The west standard's flame answers you.", 1, true) ~= nil, "the channel answers")
+    check("vague", string.find(last(A), "The west standard's flame answers you.", 1, true) ~= nil, "the first holder hears it answer once the twin is held")
+    check("vague", string.find(last(B), "The east standard's flame answers you.", 1, true) ~= nil, "the channel answers")
     tick(3)
     A.x = A.x + 6
     tick()

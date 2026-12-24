@@ -64,6 +64,7 @@ exo.strict = false           -- tests set true: errors in guarded calls are rais
 -- ---------------------------------------------------------------------------- keys
 function exo.key_run(instance_id)   return "exo_run_" .. instance_id end
 function exo.key_state(instance_id) return "exo_state_" .. instance_id end
+function exo.key_nozone(instance_id) return "nozone_" .. instance_id end   -- the server's own key (#zone)
 function exo.key_active(char_id)    return "exo_active_" .. char_id end
 function exo.key_last(char_id)      return "exo_last_" .. char_id end
 exo.KEY_MODE = "exo_mode"
@@ -571,8 +572,11 @@ function exo.add_alarm(n, reason)
     if new == old then return end
     R.alarm = new
     exo.log("alarm", { from = old, to = new, reason = reason })
-    text.send(exo, "alarm_rises", { n = new, reason = reason and (" (" .. reason .. ")") or "" })
-    director.on_alarm(exo, R, old, new)
+    -- (vague: the herald's own line already says it)
+    if not (reason == "herald" and text.mode(cfg) == "vague") then
+        text.send(exo, "alarm_rises", { n = new, reason = reason and (" (" .. reason .. ")") or "" })
+    end
+    director.on_alarm(exo, R, old, new, reason)
     exo.save()
 end
 
@@ -606,7 +610,8 @@ end
 -- Build 8, the exit: a member who stepped through the Way Out (status stays active, m.escaped set) goes to the
 -- hub; their launch record is cleared (the hub offers no return), pay comes at the settle as for anyone absent
 -- (a claim at the Keeper, titles with it)
-function exo.send_out(client)
+-- on_foot: crossing the Dreadlands zone line (on_zone lets it through), so no move to the hub
+function exo.send_out(client, on_foot)
     local id = client:CharacterID()
     -- (the exit checkpoint is theirs as they leave; the settle banks the rest once: pay.bank_one)
     if not R.over then guarded("bank", pay.bank_one, exo, R, "exit", client) end
@@ -618,7 +623,7 @@ function exo.send_out(client)
         exo.save()
         exo.msg(client, 15, "You are out of Karnor's Castle. Your share is settled when the escape ends: the Herald of Events in The Void holds it for you.")
     end
-    client:MovePC(h.zone_id, h.x, h.y, h.z, h.h)
+    if not on_foot then client:MovePC(h.zone_id, h.x, h.y, h.z, h.h) end
 end
 
 -- Left behind when the Way Out closed: their escape ends (banked marks kept, the clear lost)
@@ -770,6 +775,7 @@ local function end_run(success, result, rating, seconds)
     -- the run is done: its state and launch record go (a reused instance id must never load them)
     eq.delete_data(exo.key_state(R.instance_id))
     eq.delete_data(exo.key_run(R.instance_id))
+    eq.delete_data(exo.key_nozone(R.instance_id))   -- #zone works again
     eq.update_instance_timer(R.instance_id, success and OVER_SECONDS.success or OVER_SECONDS.fail)
 end
 
@@ -860,6 +866,7 @@ local function launch(instance_id, record)
         director = { heralds = {}, specials = {}, picks = {} },
         warned = {}, dead_ticks = 0, over = false, result = nil,
         hit_at = {}, special_hit = {}, report = {}, time_offset = time_offset,
+        pay = cfg.rewards_off and "off" or nil,   -- (VF testing switch; exo gm pay on still overrides per run)
     }
     local names = {}
     for _, m in ipairs(exo.members()) do names[#names + 1] = m.name end
@@ -1195,11 +1202,13 @@ local function gm_stage(client, target)
         return
     end
     if R.stage == "staging" then begin_clock() end
+    local answered = R.checkpoints.lock
     depop_stage_mobs()
     for i = ci + 1, ti - 1 do skip_through(STAGES[i]) end
     if target == "captains" then spawn_veyr() end
     exo.log("gm", { cmd = "stage", to = target, by = client:GetCleanName() })
     exo.set_stage(target)
+    if R.checkpoints.lock and not answered then stages.open_lock_door(exo, client) end   -- as the right answer does
     exo.msg(client, 15, "Stage: " .. target .. ".")
 end
 
@@ -1286,6 +1295,7 @@ local function gm_reset(client)
     end
     eq.delete_data(exo.key_state(R.instance_id))
     eq.delete_data(exo.key_run(R.instance_id))
+    eq.delete_data(exo.key_nozone(R.instance_id))   -- #zone works again
     R.over, R.result = true, "reset"
     exo.msg(client, 15, "The run is reset: members released, state cleared.")
     R = nil
@@ -2190,8 +2200,10 @@ local function on_say(client, message)
         status(client)
     elseif cmd == "seal" then
         seal(client)
-    elseif cmd == "retire" then
+    elseif cmd == "retire" or cmd == "quit" or cmd == "withdraw" then
         retire_cmd(client, words[3] == "confirm")
+    elseif (cmd == "exit" or cmd == "leave") and R.stage ~= "exit" then
+        retire_cmd(client, false)   -- (someone looking for the way to quit; at the exit it is the Way Out)
     elseif cmd == "gm" then
         gm_cmd(client, words)
     elseif is_live() then
@@ -2247,21 +2259,45 @@ local function on_enter_zone(client)
         exo.msg(client, 15, string.format("Exodus (%s): %s leads. The clock starts when the seal is broken. %s",
             difficulty_name(), (R.roster[R.leader_id] or {}).name or "your leader", exo.link("exo status", "status")))
     end
+    -- (the way to quit: #zone is off in here and the zone lines are shut; the link asks before it does anything)
+    exo.msg(client, 15, "To give up the escape at any time: " .. exo.link("exo retire", "withdraw") .. ".")
 end
 
--- Zone lines and gates are shut for members still escaping; moves inside the castle (rescues, rally
+-- Zone lines and gates are shut for members still escaping, until the exit opens: then walking out through the
+-- Dreadlands gate is an escape like the Way Out. Moves inside the castle (rescues, rally
 -- returns) and respawns after a real death always pass
 local function on_zone(client, e)
     if R.over or e.zone_id == cfg.zone.zone_id then return 0 end
     local m = R.roster[client:CharacterID()]
     if not m or m.status ~= "active" or m.escaped or not is_alive(client) then return 0 end
+    local ex = cfg.exit
+    if R.stage == "exit" and e.zone_id == ex.gate_zone and client:GetX() >= ex.gate_x then
+        stages.leave(exo, R, client, exo.now(), true)
+        if m.escaped or R.over then return 0 end
+    end
     exo.msg(client, 13, "The castle holds you: there is no way out until the escape ends. To give up, "
         .. exo.link("exo retire", "withdraw") .. " and you will be taken back to The Void.")
     return -1
 end
 
+-- An evacuation (spell, item or ability) lands on target: quests/karnor/v62/spells/<id>.lua. Returns 1 = it does not
+-- take hold. The zone's safe point is beside the Way Out, so it would carry a raid past the whole castle.
+function exo.evac(target)
+    if not exo.in_event() or not R or R.over or not target or not target:IsClient() then return 0 end
+    local client = target:CastToClient()
+    local m = R.roster[client:CharacterID()]
+    if not m or m.status ~= "active" or m.escaped then return 0 end
+    exo.msg(client, 13, "The castle holds you: the spell finds no way out.")
+    return 1
+end
+
 local function on_click_door(e)
-    if R.over or R.checkpoints.lock or e.door:GetDoorID() ~= cfg.spots.lock_door then return 0 end
+    if e.door:GetDoorID() ~= cfg.spots.lock_door then return 0 end
+    if R.checkpoints.lock then
+        stages.open_lock_door(exo, e.self)   -- once answered, a click only ever opens it (never the engine's toggle)
+        return 1
+    end
+    if R.over then return 0 end
     exo.msg(e.self, 13, "The lock holds fast: the oath in Venril's chamber is still unanswered.")
     return 1
 end
