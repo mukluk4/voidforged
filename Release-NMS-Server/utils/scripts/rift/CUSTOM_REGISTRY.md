@@ -529,3 +529,12 @@ Shared helper `vf_weekly_events.lua` (both lua_modules dirs). Every event hosted
 |---|---|---|
 | spell effect (spellsnew.eff) | 675, emitters 2577-2580 | Nimbus of Ball Lightning by Vonova; Wizard tier 5 set nimbus, Sunday step 84 (12-27) |
 | Chest Day (rift/chest_day, Sunday step 85, GM-only) | veeshan v66; NPCs 1211100-1211107; titles 300720-300721; items from 985200; spells from 44992 | event by Vonova; NPCs = Chest_Day_Timer, Mimic_Portal, Ravenous/Skittish/Baby_Mimic, Twin_Peaks, Lil_Peak, Loot_Pile; items/spells reserved only; client file veeshan_chr.txt gains mim,mim_chr |
+
+## The Essence of Di`zok, by Xereau and Bonehead (2026-12-24, Sunday step 89, GM-only)
+
+| What | Number | Notes |
+|---|---|---|
+| npc_types, spawngroups, spawnentries | 1211200-1211299 (used: 1211200-1211211, 1211220-1211255) | controllers, Sirablo, golem, gods, 36 Chardok nameds |
+| npc_types_tint | 1211201 | Sirablo |
+| zone copies | chardok v66, arena2 v66 | instances only |
+| data buckets | dz_* | run state, lockouts, marks owed (dz_claim_*) |
