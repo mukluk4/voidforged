@@ -1,0 +1,6 @@
+# built with the zone kit; binaries and packed files stay out of git
+pack/
+base/
+build/
+hlines.txt
+old_version.txt

@@ -23,7 +23,7 @@ another game's art: their files stay on the user's PC and never go in the patche
 | 913 | rzverdant | Verdant Heights | rzverdant.eqg, rzverdant.zon, rzverdant_chr.txt | no |
 | 914 | rzwither | The Witherings | rzwither.eqg, rzwither.zon, rzwither_chr.txt | no |
 | 915 | rzabyss | Abyss of Ichor | rzabyss.eqg, rzabyss.zon, rzabyss_chr.txt | no |
-| 916 | toybox | Toybox Meadow (Whymsydale) | toybox.eqg, toybox.zon | no |
+| 916 | toybox | Whymsydale | toybox.eqg, toybox.zon | no |
 | 917 | vfnexus | VF Nexus | vfnexus.eqg, vfnexus.zon, vfnexus_chr.txt | **yes** |
 | 918 | vfvagarde | VF Valgarde | vfvagarde.eqg, vfvagarde.zon, vfvagarde_chr.txt | **yes** |
 | 919 | vfutgarde | VF Utgarde Keep | vfutgarde.eqg, vfutgarde.zon, vfutgarde_chr.txt | **yes** |

@@ -1,0 +1,4 @@
+# binaries stay out of git (md5s in files.md5)
+*.map
+*.nav
+undo*.sql
