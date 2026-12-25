@@ -43,7 +43,8 @@ end
 local function count_matching(list, pat) local n = 0; for _, s in ipairs(list) do if s:find(pat) then n = n + 1 end end return n end
 
 -- ------------------------------------------------------------------ 0. queued switched off (ops 12-22)
-check("config ships off", cfg.chest.event_rolls == 0 and W.enabled() == false)
+check("config ships on, duel needs 2 wins", cfg.chest.event_rolls == 1 and W.enabled() == true and W.RULES.duel_min_wins == 2)
+cfg.chest.event_rolls = 0                       -- the off checks
 local z = client(909)
 check("off: finish still recorded", W.mark_finish(z, "seb") == true and #W.finishes(909) == 1)
 check("off: player told nothing", #z.msgs == 0)

@@ -123,7 +123,7 @@ return {
         rolls_per      = 50,     -- one roll on the pool per this many tiers (tier 500 -> 10 rolls), at least 1
         -- Event bonus (user 2026-12-22): this many extra rolls per different event finished last week (Herald of
         -- Events / Herald of Leisure events, vf_weekly_events.lua). Events alone also earn a chest (rolls only). 0 = off.
-        event_rolls    = 0,      -- OFF until the user switches it on (12-22: "queue it switched off for now")
+        event_rolls    = 1,      -- switched on by the user 12-25
         -- item id = weight (items from the SQL, 810010-810029)
         pool = {
             { item = 810010, weight = 20, name = "Potion of Chronal Insight" },     -- bonus XP

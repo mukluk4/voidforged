@@ -40,7 +40,7 @@ W.NAMES = {
 
 -- Per-event finish rules that live here so they can be tuned in one place
 W.RULES = {
-    duel_min_wins = 5,     -- Duel of Echoes is an endless streak: a finish is a ranked run with at least this many rounds won
+    duel_min_wins = 2,     -- Duel of Echoes is an endless streak: a finish is a ranked run with at least this many rounds won
 }
 
 function W.now() return os.time() end   -- tests replace this

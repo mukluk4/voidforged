@@ -16,7 +16,7 @@ Weeks are Hold the Line's: Sunday 12:00 UTC to Sunday 12:00 UTC. The Warden's "c
 |---|---|---|---|---|
 | Siege of Sebilis | Events | seb | inside the siege when Trakanon dies in time | seb_core.lua finish(won) |
 | Exodus | Events | exodus | successful escape and still on the roster (in the castle, out the Way Out, or linkdead in the grace); runs with pay off (GM test) don't count | exodus_core.lua end_run |
-| Duel of Echoes | Events | duel | a ranked run (not void) with at least `RULES.duel_min_wins` rounds won (5 for now: the first streak bonus; the user is deciding) | echo_records.lua D.claim |
+| Duel of Echoes | Events | duel | a ranked run (not void) with at least `RULES.duel_min_wins` rounds won (2: user 12-25) | echo_records.lua D.claim |
 | Timestream Angling | Leisure | angling | aboard until the voyage ends (p.finished) | angling_store.lua S.pay |
 | Caravan Run (GM-only) | Events | caravan | the wagon arrived (any tier) and the member is eligible for pay; a destroyed wagon doesn't count | caravan_run.lua settle (caravan session) |
 | Heist (GM-only) | Events | heist | the run pays marks (loot in hand at the exit or at the time limit) | heist_rewards.lua R.finish (heist session) |
@@ -41,10 +41,9 @@ row to `../CUSTOM_REGISTRY.md`.
 
 - `lua_modules/vf_weekly_events.lua` (new): bucket `vfev_<week>_<char id>` = sorted key list, 21 days. Never raises.
 - `../hold_the_line/lua_modules/laststand_core.lua`: chest_for / chest_rolls / claim_chest / event_finishes.
-- `../hold_the_line/lua_modules/laststand_config.lua`: `chest.event_rolls` = **0: queued switched OFF** (user 12-22, Sunday step
-  72_weekly_events). While off, finishes are still recorded silently, but there are no chest rolls, no events-only chest, and no
-  messages. To switch it on: `event_rolls = 1` in live `lua_modules/laststand_config.lua`, then #reloadquest. Finishes recorded
-  while it was off then count from the next chest claim on (last week's silent finishes included).
+- `../hold_the_line/lua_modules/laststand_config.lua`: `chest.event_rolls` = **1: on** (user 12-25; it was queued
+  switched off on 12-22). 0 switches it off: finishes are still recorded silently, but there are no chest rolls, no events-only
+  chest and no messages.
 - `../hold_the_line/quests/thevoida/1210000.lua`: the Warden's chest lines; "chest" also lists this week's finishes so far.
 - Hooks: `../seb_siege/lua_modules/seb_core.lua`, `../exodus/lua_modules/exodus_core.lua`,
   `../duel_echoes/quests/lua_modules/echo_records.lua`, `../angling/quests/lua_modules/angling_store.lua`.

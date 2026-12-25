@@ -1,8 +1,8 @@
 # live path (under runtime)	staged full copy	live md5 before	md5 after	hook-only patch (used when live moved on)
-lua_modules/vf_weekly_events.lua	stage/lua_modules/vf_weekly_events.lua	-	ca4cb82f4fdbe1002c6abe159b9ab18f	-
-quests/lua_modules/vf_weekly_events.lua	stage/lua_modules/vf_weekly_events.lua	-	ca4cb82f4fdbe1002c6abe159b9ab18f	-
+lua_modules/vf_weekly_events.lua	stage/lua_modules/vf_weekly_events.lua	-	3f3fa30364b893840d6f403de242b956	-
+quests/lua_modules/vf_weekly_events.lua	stage/lua_modules/vf_weekly_events.lua	-	3f3fa30364b893840d6f403de242b956	-
 lua_modules/laststand_core.lua	stage/lua_modules/laststand_core.lua	df9af1983e77b14c69e7c400b8e7c783	68172327a0f07f61cc387718bd610e80	patches/laststand_core.patch
-lua_modules/laststand_config.lua	stage/lua_modules/laststand_config.lua	ff0f08aed3ed0bb0faa2a0690a68c529	d4fcf8eeb96c72ec516582d65fe46255	patches/laststand_config.patch
+lua_modules/laststand_config.lua	stage/lua_modules/laststand_config.lua	ff0f08aed3ed0bb0faa2a0690a68c529	50a378a539585bb31eafc1507bd13d5c	patches/laststand_config.patch
 quests/thevoida/1210000.lua	stage/quests/thevoida/1210000.lua	985a54dbb29e78c93572411332d24fb9	66fb3bf2554b2aa3a66775bd5e6b67f8	patches/1210000.patch
 lua_modules/seb_core.lua	stage/lua_modules/seb_core.lua	5a678c1362953d8b708cc5a6888e4e64	e08d2a0820ef7f25e57295022d22145a	patches/seb_core.patch
 lua_modules/exodus_core.lua	stage/lua_modules/exodus_core.lua	a289acba7dfb5a9651dd7d9f63e8839b	004cc336c2f7f47c71d12fac96a6aa56	patches/exodus_core.patch
