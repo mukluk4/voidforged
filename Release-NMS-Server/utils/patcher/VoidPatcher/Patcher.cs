@@ -76,6 +76,11 @@ namespace VoidPatcher
 				return PatchResult.Restarting;
 			}
 
+			// Before anything is written: a list with V lines needs the player's own client in this folder
+			if (Manifest.BaseFiles.Any(e => IsGameExe(e.Path)) && !File.Exists(FullPath("eqgame.exe"))) {
+				throw new Exception(NeedsClient);
+			}
+
 			gameRunning = Process.GetProcessesByName("eqgame").Length > 0 || Process.GetProcessesByName("hailstone").Length > 0;
 			if (gameRunning) {
 				Log?.Invoke("EverQuest or Hailstone is running. Files it has open will be left for the next patch.");
@@ -106,6 +111,7 @@ namespace VoidPatcher
 				cache.Load();
 			}
 
+			await CheckBase(cache, ct);
 			var needed = await Scan(cache, ct);
 			if (needed.Count == 0) {
 				cache.Save();
@@ -172,7 +178,7 @@ namespace VoidPatcher
 			var patterns = Manifest.Strays
 				.Select(g => new Regex("^" + Regex.Escape(g).Replace(@"\*", ".*").Replace(@"\?", ".") + "$", RegexOptions.IgnoreCase))
 				.ToList();
-			var known = new HashSet<string>(Manifest.Files.Select(e => e.Path), StringComparer.OrdinalIgnoreCase);
+			var known = new HashSet<string>(Manifest.Files.Concat(Manifest.BaseFiles).Select(e => e.Path), StringComparer.OrdinalIgnoreCase);
 			string backup = null;
 
 			foreach (var full in Directory.EnumerateFiles(gameDir)) {
@@ -195,6 +201,88 @@ namespace VoidPatcher
 					InUse.Add(name);
 					Log?.Invoke($"In use, will move aside next time: {name}");
 				}
+			}
+		}
+
+		public const string NeedsClient = "There is no EverQuest in this folder. Voidforged needs your own EverQuest " +
+			"(Rain of Fear 2) client: put VoidPatcher.exe in that folder and run it again.";
+		const string ReportName = "VoidPatcher_check.txt";
+
+		// Base files that are missing or not the version Voidforged was tested with
+		public List<string> BaseMissing { get; } = new List<string>();
+		public List<string> BaseDifferent { get; } = new List<string>();
+
+		static bool IsGameExe(string rel) => rel.Equals("eqgame.exe", StringComparison.OrdinalIgnoreCase);
+
+		// The player's own client files (V lines) are only checked. They are never downloaded, changed or removed.
+		async Task CheckBase(HashCache cache, CancellationToken ct)
+		{
+			var report = Path.Combine(gameDir, ReportName);
+			TryDelete(report);
+			int i = 0;
+			foreach (var e in Manifest.BaseFiles) {
+				ct.ThrowIfCancellationRequested();
+				if (++i % 50 == 0) {
+					Status?.Invoke($"Checking your EverQuest client... {i} / {Manifest.BaseFiles.Count}");
+					Progress?.Invoke(i, Manifest.BaseFiles.Count);
+				}
+
+				var full = FullPath(e);
+				var info = new FileInfo(full);
+				if (!info.Exists) {
+					BaseMissing.Add(e.Path);
+					continue;
+				}
+
+				string md5 = null;
+				if (info.Length == e.Size) {
+					md5 = cache.Get(CacheKey(e), info);
+					if (md5 == null) {
+						try {
+							md5 = await Task.Run(() => HashFile(full), ct);
+						} catch (Exception ex) when (IsInUse(ex)) {
+							// Open in EverQuest: the size is right, so leave the rest for a later run
+							continue;
+						}
+
+						cache.Set(CacheKey(e), info, md5);
+					}
+				}
+
+				if (md5 != e.Md5) {
+					BaseDifferent.Add(e.Path);
+				}
+			}
+
+			if (BaseMissing.Count == 0 && BaseDifferent.Count == 0) {
+				return;
+			}
+
+			ReportBase("missing from your EverQuest client", BaseMissing);
+			ReportBase("not the version Voidforged is tested with (fine if you changed them yourself, like maps or UI files)", BaseDifferent);
+			Log?.Invoke("This patcher does not supply those files. Get them from your own EverQuest client. Full list: " + ReportName);
+			try {
+				File.WriteAllLines(report, new[] { "Missing: " + BaseMissing.Count }.Concat(BaseMissing.Select(p => "  " + p))
+					.Concat(new[] { "", "Different: " + BaseDifferent.Count }).Concat(BaseDifferent.Select(p => "  " + p)));
+			} catch (Exception ex) {
+				Log?.Invoke("Could not write " + ReportName + ": " + ex.Message);
+			}
+		}
+
+		void ReportBase(string what, List<string> files)
+		{
+			const int Shown = 10;
+			if (files.Count == 0) {
+				return;
+			}
+
+			Log?.Invoke($"{files.Count} file(s) are {what}:");
+			foreach (var f in files.Take(Shown)) {
+				Log?.Invoke("  " + f);
+			}
+
+			if (files.Count > Shown) {
+				Log?.Invoke($"  and {files.Count - Shown} more");
 			}
 		}
 

@@ -17,6 +17,10 @@ namespace VoidPatcher
 	//                                       with hailstone.exe); only under the folders in HailstoneRootFolders, other
 	//                                       paths are skipped; skipped when no Hailstone folder is set (1.5.0)
 	//   S <tab> glob                        game-folder files matching it that are not listed get moved aside
+	//   V <tab> md5 <tab> size <tab> path   checked and reported, never downloaded: part of the player's own EverQuest
+	//                                       client (1.6.0). The host has no object for it.
+	//   T <tab> glob                        same as S, for lists with V lines. An older patcher skips V and T alike, so
+	//                                       it can never take the player's own zone files for strays (1.6.0)
 	// Files are served by content at objects/<first two md5 chars>/<md5>, so a CDN never hands out a stale copy
 	class ManifestEntry
 	{
@@ -36,6 +40,8 @@ namespace VoidPatcher
 		public List<string> Messages = new List<string>();
 		public ManifestEntry Patcher;
 		public List<ManifestEntry> Files = new List<ManifestEntry>();
+		// The player's own client files: checked, never downloaded
+		public List<ManifestEntry> BaseFiles = new List<ManifestEntry>();
 		public List<ManifestEntry> HailstoneFiles = new List<ManifestEntry>();
 		public List<ManifestEntry> HailstoneRootFiles = new List<ManifestEntry>();
 
@@ -79,6 +85,14 @@ namespace VoidPatcher
 							Path = CheckPath(p[3], lineNo),
 						});
 						break;
+					case "V":
+						Require(p, 4, lineNo);
+						m.BaseFiles.Add(new ManifestEntry {
+							Md5 = CheckMd5(p[1], lineNo),
+							Size = long.Parse(p[2]),
+							Path = CheckPath(p[3], lineNo),
+						});
+						break;
 					case "H":
 						Require(p, 4, lineNo);
 						m.HailstoneFiles.Add(new ManifestEntry {
@@ -109,6 +123,7 @@ namespace VoidPatcher
 						m.Deletes.Add(CheckPath(p[1], lineNo));
 						break;
 					case "S":
+					case "T":
 						Require(p, 2, lineNo);
 						// Top-level patterns only: the check never walks into subfolders
 						if (p[1].Length == 0 || p[1].Contains("/") || p[1].Contains("\\")) {

@@ -95,15 +95,10 @@ namespace VoidPatcher
 		void StartPatch()
 		{
 			if (!File.Exists(Path.Combine(gameDir, "eqgame.exe"))) {
-				var answer = MessageBox.Show(this,
-					"There is no EverQuest in this folder:\n\n" + gameDir +
-					"\n\nDownload the full Voidforged client here? It is about 10 GB.\n\n" +
-					"Tip: put VoidPatcher.exe in its own folder first, somewhere like C:\\Games\\Voidforged (not Program Files).",
-					"Install Voidforged", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-				if (answer != DialogResult.Yes) {
-					status.Text = "Put VoidPatcher.exe in your EverQuest folder, or in an empty folder to install there.";
-					return;
-				}
+				MessageBox.Show(this, Patcher.NeedsClient + "\n\nThis folder: " + gameDir, "Voidforged Patcher",
+					MessageBoxButtons.OK, MessageBoxIcon.Information);
+				status.Text = "Put VoidPatcher.exe in your EverQuest folder and run it again.";
+				return;
 			}
 
 			// A running EverQuest no longer stops the patch: files it has open are left for the next run
@@ -143,6 +138,10 @@ namespace VoidPatcher
 					AppendLog("Close every EverQuest window and press Patch to finish them.");
 				} else {
 					AppendLog(result == PatchResult.UpToDate ? "Everything is up to date." : "Patching complete.");
+				}
+
+				if (p.BaseMissing.Count > 0) {
+					status.Text = $"Patched, but {p.BaseMissing.Count} of your own EverQuest files are missing. See the list above.";
 				}
 			} catch (OperationCanceledException) {
 				status.Text = "Cancelled. Press Patch to continue where you left off.";

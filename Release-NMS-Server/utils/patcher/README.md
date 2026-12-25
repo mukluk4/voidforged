@@ -1,9 +1,11 @@
 # VoidPatcher
 
-Players get one file, `VoidPatcher.exe`. They drop it into their EverQuest folder, or into an empty folder
-for a fresh install, and run it. It downloads whatever differs from the Voidforged client, then offers Play.
+Players get one file, `VoidPatcher.exe`. They drop it into the folder of their own EverQuest (Rain of Fear 2)
+client and run it. It downloads Voidforged's own files that are missing or out of date, then offers Play.
 
-- Works on a stock RoF2 client, an Imperium client, or an empty folder (full ~10 GB download).
+- **It does not supply EverQuest.** With a slimmed list (below), the player's own client files are only checked:
+  anything missing or different is named in the window and listed in `VoidPatcher_check.txt`. In a folder without
+  `eqgame.exe` it stops before writing anything.
 - Only files that differ are downloaded. Each file is checked against its md5 before it replaces anything.
 - Player settings (`eqclient.ini` and similar) are installed only when missing. Character UI files, logs,
   screenshots and `NMSLoot/` are never touched.
@@ -24,6 +26,7 @@ for a fresh install, and run it. It downloads whatever differs from the Voidforg
 |---|---|
 | `VoidPatcher/` | The patcher (C#, WinForms) |
 | `build_manifest.py` | Builds `manifest.txt` and the object store from a tested client folder |
+| `slim_manifest.py` | Turns a full list into one that ships only Voidforged's own files |
 | `patch_rules.txt` | What gets shipped, excluded, installed only when missing, or moved aside as a stray |
 | `publish_box.sh` | Uploads a publish folder to the patch host over ssh |
 
@@ -91,30 +94,18 @@ To retire a file the client used to ship, add `delete <path>` to `patch_rules.tx
 The stray check trusts the reference client: a zone file missing from it gets moved aside on every
 player's PC. Keep the reference complete.
 
-## Cloudflare R2 setup (one time, instead of the box)
+## Shipping only our own files
 
-To serve the files publicly, upload with rclone instead of `publish_box.sh`:
+`slim_manifest.py slim <manifest.txt> <base.tsv> <out>` rewrites a full list (VoidPatcher 1.6.0 or later):
 
-```
-rclone copy  <publish folder>\objects     r2:voidforged-patch/objects --ignore-existing --transfers 16
-rclone copyto <publish folder>\manifest.txt r2:voidforged-patch/manifest.txt
-```
+- `F` lines that are still the untouched client file become `V` lines: checked, never downloaded. A client file we
+  changed has a different md5, so it stays an `F` line and ships.
+- `S` lines become `T` lines. Older patchers skip `V` and `T` alike, so none can mistake a player's zone files for
+  strays and move them aside. Never publish a shortened list that still has `S` lines.
 
-R2 charges nothing for downloads, which is what matters for a 10 GB client. Storage beyond the free
-10 GB is about $0.015 per GB per month.
-
-1. Create a Cloudflare account and open **R2**. It asks for a payment method even on the free tier.
-2. Create a bucket, for example `voidforged-patch`.
-3. Make it public. Under the bucket's **Settings**, either:
-   - connect a custom domain such as `patch.yourdomain.com` (best, but the domain must be on Cloudflare), or
-   - enable the `r2.dev` public URL. This is fine for a small test; Cloudflare rate limits it.
-4. Under **R2 > Manage API tokens**, create a token with Object Read & Write on that bucket. Note the
-   Access Key ID, Secret Access Key, and the S3 endpoint `https://<account id>.r2.cloudflarestorage.com`.
-5. Install rclone (`winget install Rclone.Rclone`) and run `rclone config`:
-   - new remote `r2`, storage type `s3`, provider `Cloudflare`;
-   - paste the access key and secret;
-   - endpoint is the URL from step 4.
-6. Put the public URL from step 3 into `VoidPatcher/patch_url.txt`, rebuild, and publish with `--patcher`.
+`base.tsv` is the list of untouched client files (`make-base`); it stays out of git. After publishing a slim list, take
+the objects it no longer needs off the host (`slim_manifest.py orphans`), or they can still be fetched directly.
+Publish the new patcher in the same patch: it updates itself before it does anything else.
 
 ## Building the patcher
 
